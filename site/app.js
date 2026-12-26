@@ -51,7 +51,14 @@ function route(url, fresh) {
   if (q.get("show") || fresh) f.show = ["missing", "forge", "have", "all"].includes(q.get("show")) ? q.get("show") : "missing"; if (q.has("dlc") || fresh) f.extra = q.has("dlc");
   return null;
 }
-const titled = () => { if (WEB) document.title = [V ? V.x.n : [page() !== "overview" && (page() === "everything" && f.by === "way" && !f.cat ? f.way ? "" : "By unlock method" : PAGES[page()]), f.cat.replace("@", "").replace("|", " ").toLowerCase(), f.way && f.way.split("|").pop()].filter(Boolean).join(", "), "DRG Unlock Tracker"].filter(Boolean).join(" | "); };
+// Titles for the browser tab; build.mjs writes the same ones into the pages.
+const wayName = v => { const [g, w] = v.split("|"); return w ? w + ({"Performance passes":" performance pass", "Cosmetic trees":" cosmetic tree"}[g] || "") : g; };
+function headline() {
+  if (V) return `${V.x.n}, ${kindOf(V.x)}`;
+  const p = page(), c = f.cat.replace("@", "").replace(/\|(.)/, (_, l) => " " + l.toLowerCase()), dwarf = LETTER[p] && p !== "shared";
+  return [c ? dwarf ? `${PAGES[p]} ${c.toLowerCase()}` : {Pickaxe:"Pickaxe parts", Bosco:"Bosco unlocks"}[c] || c : dwarf ? `${PAGES[p]} unlocks` : p === "everything" && f.by === "way" ? f.way ? "" : "All unlock methods" : p === "overview" ? "" : PAGES[p], f.way && wayName(f.way)].filter(Boolean).join(", ");
+}
+const titled = () => { if (WEB) { const t = headline(); document.title = t ? `${t} | Deep Rock Galactic Unlock Tracker` : "DRG Unlock Tracker | Deep Rock Galactic overclocks and cosmetics"; } };
 const stay = () => { if (WEB && !V && !hold) { try { history.replaceState(null, "", here()); } catch {} titled(); } };
 const say = (text, good) => { const m = $("msg"); m.hidden = !text; m.className = good ? "good" : ""; m.firstElementChild.textContent = text; };
 
@@ -523,7 +530,9 @@ function draw() { if (lost) say("There's no page at that address, so here's the 
 
 // ---- unlocks a save has that this version of the catalog doesn't: listed with a placeholder until the catalog catches up
 // fresh: [kind, owner, id, type] as readSave reports them, kept so a listing stays after another save is loaded
-const ONE = {Headwear:"headwear", Beards:"beard", Moustaches:"moustache", Sideburns:"sideburns", Eyebrows:"eyebrows", Armor:"armor", "Armor paint jobs":"armor paint job", "Hair colors":"hair color", "Skin colors":"skin color", Tattoos:"tattoo"};
+const ONE = {Headwear:"headwear", Beards:"beard", Moustaches:"moustache", Sideburns:"sideburns", Eyebrows:"eyebrows", Armor:"armor", "Armor paint jobs":"armor paint job", "Hair colors":"hair color", "Skin colors":"skin color", Tattoos:"tattoo",
+  "Weapon frameworks":"weapon framework", "Weapon paint jobs":"weapon paint job", "Traversal tool paint jobs":"traversal tool paint job", "Victory moves":"victory move", Drinks:"drink"};
+const kindOf = x => x.c === "Overclocks" ? `${ids.weapons[x.wp][0]} overclock` : x.c === "Pickaxe" ? x.w.length > 1 ? "pickaxe parts" : "pickaxe part" : x.c === "Bosco" ? `Bosco ${+x.w[0].g[1] === 1 ? "paint job" : "framework"}` : ONE[x.c] || x.c.toLowerCase();
 function catalog() {
   const known = new Set(ids.known.match(/.{8}/g)), byId = new Map(), names = new Map(), rows = [];
   fresh = fresh.filter(r => !known.has(r[2].slice(0, 8)));
