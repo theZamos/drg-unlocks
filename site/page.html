@@ -1,0 +1,54 @@
+<header class="top"><div class="wrap">
+  <div><h1>DRG Unlock Tracker</h1><p class="who" id="who">Loading the catalog…</p></div>
+  <div class="side3"><button id="resume" hidden>Get latest save</button><button id="three3" aria-haspopup="dialog">3D previews</button><button class="main" id="pick" aria-haspopup="dialog">Load save file</button></div><input type="file" id="file" hidden>
+</div></header>
+<nav aria-label="Pages"><div class="wrap" id="nav"></div></nav>
+<div id="msg" role="status" hidden><div class="wrap"></div></div>
+
+<main class="wrap" id="main"><p>Loading the catalog…</p></main>
+<footer><div class="wrap">
+  <p>Cosmetics unlock separately for each dwarf, so a hat counts four times: once per dwarf. Pickaxe parts, drinks and Bosco items count once.</p>
+  <p>Items, unlock methods, prices, effects and icons come from the Deep Rock Galactic game files, version 1.40. Paid DLC and items you can't get right now count only if you have them, so they never add to what's missing. A pack counts as yours once the game has announced it in your save. Items every dwarf starts with and hospital gown patterns are left out. The pictures of cosmetics, weapons and tools were drawn from the game's 3D models, on the plain mannequin and under lights like the game's own. With 3D previews on, your browser reads the models from your own copy of the game; none are stored on this site. See-through parts such as visors are approximated. Notes on how retired hats were given out come partly from the official wiki and Ghost Ship Games announcements. This site isn't made or endorsed by Ghost Ship Games, and all game art belongs to them.</p>
+</div></footer>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<dialog id="view" aria-labelledby="vname"><div class="in">
+  <div class="stage"><canvas id="vc" tabindex="0" aria-label="3D view. Drag, or use the left and right arrow keys, to turn it."></canvas><div id="still" hidden></div><p id="vmsg"></p><div class="zoom"><button data-z="full" id="vfull">Full body</button><button data-z="0.8" aria-label="Zoom out">−</button><button data-z="1.25" aria-label="Zoom in">+</button></div></div>
+  <div class="side"><header><h2 id="vname"></h2><p id="vsub"></p><button class="shut" id="vshut" aria-label="Close" title="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></header><div id="vopt" style="display:contents"></div><div id="vmore" class="tip"></div><div class="row"><button id="vlink">Copy link</button></div></div>
+</div></dialog>
+<dialog id="load" class="pop" aria-labelledby="loadt">
+  <header><h2 id="loadt">Load save file</h2><button class="shut" data-shut aria-label="Close" title="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></header>
+  <div class="body">
+    <p id="oops" role="alert" hidden></p>
+    <div class="box"><h3>Steam</h3><p>Open this folder and choose the file whose name ends in <strong>_Player.sav</strong>.</p>
+      <code id="p1">C:\Program Files (x86)\Steam\steamapps\common\Deep Rock Galactic\FSD\Saved\SaveGames</code>
+      <p class="soft">Installed somewhere else? In Steam, right-click the game, choose Manage, then Browse local files, and open FSD\Saved\SaveGames.</p>
+      <div class="row"><button class="main" data-pick>Choose Steam save</button><button data-copy="p1">Copy folder path</button></div></div>
+    <div class="box"><h3>Xbox app or Microsoft Store</h3><p>Open this folder, then the folders inside it, until you reach files with long names of letters and numbers. Choose the largest one.</p>
+      <code id="p2">%LOCALAPPDATA%\Packages\CoffeeStainStudios.DeepRockGalactic_496a1srhmar9w\SystemAppData\wgs</code>
+      <div class="row"><button class="main" data-pick>Choose Xbox save</button><button data-copy="p2">Copy folder path</button></div></div>
+    <div class="box" id="auto" hidden><h3>Keep it up to date by itself</h3><p>Instead of choosing the file, <strong>drag it from its folder onto this page</strong>. The page then updates each time the game saves, for as long as it's open.</p><p class="soft">If your Steam library is outside Program Files, it can also pick the file up again on later visits: press Get latest save, then Allow on every visit.</p></div>
+    <p class="soft">You can also drop the file anywhere on this page. It's read inside your browser: it isn't uploaded, and it isn't changed.</p>
+    <div class="row"><button id="empty">Start with nothing unlocked</button></div>
+  </div>
+</dialog>
+<dialog id="three" class="pop" aria-labelledby="t3t">
+  <header><h2 id="t3t">3D previews</h2><button class="shut" data-shut aria-label="Close" title="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></header>
+  <div class="body">
+    <p id="t3msg" role="status" hidden></p>
+    <p>Turn items around and try them in every color. The models come from your own copy of the game, so choose its main data file once:</p>
+    <div class="box"><h3>Steam</h3><p>Choose <strong>FSD-WindowsNoEditor.pak</strong> in this folder. It's the largest file there.</p>
+      <code id="p3">C:\Program Files (x86)\Steam\steamapps\common\Deep Rock Galactic\FSD\Content\Paks</code>
+      <p class="soft">Installed somewhere else? In Steam, right-click the game, choose Manage, then Browse local files, and open FSD\Content\Paks.</p>
+      <div class="row"><button class="main" id="t3pick">Choose game file</button><button data-copy="p3">Copy folder path</button></div>
+      <label class="tick"><input type="checkbox" id="t3keep" checked> Keep the models in this browser (about 100 MB), so I don't have to choose the file again</label></div>
+    <p class="soft">The file is read inside your browser. It isn't uploaded, and it isn't changed. The Xbox version hasn't been tested.</p>
+    <div class="row"><button id="t3off" hidden>Turn off and remove the models</button></div>
+    <input type="file" id="gamefile" accept=".pak" hidden>
+  </div>
+</dialog>
+<dialog id="share" class="pop" aria-labelledby="sharet">
+  <header><h2 id="sharet">Share your progress</h2><button class="shut" data-shut aria-label="Close" title="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></header>
+  <div class="body"><div class="seg" id="shareby" role="group" aria-label="Sort the picture" style="justify-self:start"><button data-shot="type" aria-pressed="true">By type</button><button data-shot="way" aria-pressed="false">By unlock method</button><button data-shot="both" aria-pressed="false">Both</button></div><img id="shot" alt=""><div class="row"><button class="main" id="keep" hidden>Save image</button><button id="copyimg">Copy image</button></div><p class="soft" id="sharemsg" role="status"></p></div>
+</dialog>
+<div id="menu" popover role="listbox"></div>
+<div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
