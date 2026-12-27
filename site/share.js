@@ -17,7 +17,7 @@ async function sharePen(H, d, S) {
   const bg = g.createRadialGradient(W * .5, H * .35, 60, W * .5, H * .35, 1000); bg.addColorStop(0, "#51452a"); bg.addColorStop(.5, "#2d2617"); bg.addColorStop(1, "#120f09"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   text(d.title, 56, 92, "62px Head", O); text(d.when, W - 56, 88, "22px Num", soft, "right");
   g.beginPath(); g.moveTo(40, 122); g.lineTo(W - 40, 122); g.lineTo(W - 40, H - 90); g.lineTo(W - 74, H - 56); g.lineTo(40, H - 56); g.closePath(); g.fillStyle = "#0a0805c4"; g.fill(); g.fillStyle = O; g.fillRect(40, 118, W - 80, 6);
-  text("Made with DRG Unlock Tracker, a fan page. Not made or endorsed by Ghost Ship Games.", 56, H - 20, "20px Text", soft);
+  text("drg-unlocks.com", 56, H - 18, "30px Head", O); text("A fan-made tracker. Not made or endorsed by Ghost Ship Games.", W - 56, H - 20, "20px Text", soft, "right");
   const total = (x, y) => { const w = text(`${pct(d.total)}%`, x, y, "132px Head", "#fff"); text(`${fmt(d.total[0])} of ${fmt(d.total[1])}`, x + w + 26, y - 50, "34px Num", "#fff"); text(d.total[2] ? `unlocked, ${fmt(d.total[2])} unforged` : "unlocked", x + w + 26, y - 10, "29px Text", soft); };
   return {W, g, O, soft, fmt, pct, icon, text, bar, hex, total, done:() => new Promise(r => c.toBlob(r, "image/png"))};
 }
