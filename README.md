@@ -10,6 +10,8 @@ Not made or endorsed by Ghost Ship Games. All game art belongs to them.
 
 Your save file is read inside your browser. It isn't uploaded, and it isn't changed. The same goes for the game file you can choose for 3D previews.
 
+Visits to the site are counted with Cloudflare Web Analytics, which doesn't use cookies.
+
 ## Addresses
 
 | Address | Shows |
