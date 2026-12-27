@@ -522,6 +522,8 @@ let live = {cat:new Set(), way:new Set()}, menuFor = null;
 const choices = id => every_(id).map(o => ({...o, n:T(o.n)}));
 const every_ = id => id === "cat" ? [...GROUPS.flatMap(([g, l], i) => [{v:"@" + g, n:g, i:groupIcon(i), k:"hd"}, ...l.map(c => ({v:c, n:c, i:ids.icons.type[c], k:"sub"}))]), ...ORDER.filter(c => groupOf(c) < 0).flatMap(c => [{v:c, n:c, i:ids.icons.type[c], k:"hd"}, ...(c === "Bosco" ? BOSCO.map((b, i) => ({v:"Bosco|" + b, n:b, i:ids.icons.bosco[i][1], k:"sub"})) : [])])]
   : ids.ways.flatMap(([g, i, subs]) => [{v:g, n:g, i, k:"hd"}, ...subs.map(([s, j]) => ({v:`${g}|${s}`, n:s, i:j, k:"sub"}))]);
+// Focuses a choice and scrolls only the menu to it; left to itself, the browser scrolls the whole page.
+const step = o => { const m = $("menu"), a = o.getBoundingClientRect(), b = m.getBoundingClientRect(); o.focus({preventScroll:true}); if (a.top < b.top + 8) m.scrollTop -= b.top + 8 - a.top; else if (a.bottom > b.bottom - 8) m.scrollTop += a.bottom - b.bottom + 8; };
 function openMenu(id) {
   const b = $(id), m = $("menu"), a = b.getBoundingClientRect(), W = document.documentElement.clientWidth;
   const l = choices(id).filter(o => o.v === f[id] || live[id].has(o.v));
@@ -533,7 +535,7 @@ function openMenu(id) {
   const h = m.offsetHeight, below = innerHeight - a.bottom - 12, down = below >= h || below > a.top, room = down ? below : a.top - 12;
   m.style.maxHeight = room + "px";
   m.style.left = scrollX + Math.max(12, Math.min(a.left, W - m.offsetWidth - 12)) + "px"; m.style.top = scrollY + (down ? a.bottom + 4 : a.top - 4 - Math.min(h, room)) + "px";
-  (m.querySelector("[aria-selected=true]") || m.firstElementChild).focus();
+  step(m.querySelector("[aria-selected=true]") || m.firstElementChild);
 }
 $("menu").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const id = menuFor; f[id] = b.dataset.v; $("menu").hidePopover(); list(); $(id).focus({preventScroll:true}); });
 $("menu").addEventListener("toggle", e => { if (e.newState === "closed" && menuFor) { $(menuFor)?.setAttribute("aria-expanded", "false"); setTimeout(() => menuFor = null); } });
@@ -541,7 +543,7 @@ $("menu").addEventListener("keydown", e => {
   const l = [...$("menu").children], i = l.indexOf(document.activeElement);
   let n = {ArrowDown:i + 1, ArrowUp:i - 1, Home:0, End:l.length - 1}[e.key];
   if (n == null && e.key.length === 1 && /\S/.test(e.key)) { n = [...l.keys()].map(k => (i + 1 + k) % l.length).find(k => l[k].textContent.toLowerCase().startsWith(e.key.toLowerCase())); }
-  if (n == null) return; e.preventDefault(); l[Math.max(0, Math.min(l.length - 1, n))].focus();
+  if (n == null) return; e.preventDefault(); step(l[Math.max(0, Math.min(l.length - 1, n))]);
 });
 
 function draw() { if (lost) say(T("There's no page at that address, so here's the closest one.")); nav(); if (page() === "overview") overview(); else shell(); }
