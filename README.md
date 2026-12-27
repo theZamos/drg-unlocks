@@ -25,7 +25,9 @@ Visits to the site are counted with Cloudflare Web Analytics, which doesn't use 
 | `/scout/headwear/` | One type for one dwarf |
 | `/unlocks/events/halloween/` | One unlock method |
 | `/item/…/` | One item |
-| `/de/…`, `/ja/…` | The same pages in another language |
+| `/de/`, `/ja/` | The overview in another language |
+
+Every other address works for all languages and opens in the one your browser uses, or the one you picked in the menu.
 
 Filters are added to the address, such as `/scout/headwear/?unlock=events.halloween&show=all`, so any view can be shared or bookmarked.
 
