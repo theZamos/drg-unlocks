@@ -538,11 +538,11 @@ function catalog() {
   fresh = fresh.filter(r => !known.has(r[2].slice(0, 8)));
   for (const r of fresh) { const k = (r[0] === "U" ? "S" : r[0]) + r[2]; (byId.get(k) || byId.set(k, []).get(k)).push(r); }
   for (const l of byId.values()) {
-    const [kind,, id] = l[0], slot = l.find(r => r[3])?.[3];
+    const kind = l[0][0] === "U" ? "S" : l[0][0], id = l[0][2], slot = l.find(r => r[3])?.[3];
     const [c, n] = kind === "V" ? slot ? [slot, `New ${ONE[slot] || "cosmetic"}`] : ["New items", "New cosmetic"] : {P:["Victory moves", "New victory move"], K:["Pickaxe", "New pickaxe part"], R:["Drinks", "New drink"], S:["New items", "New forge item"], G:[l.length > 1 ? "Weapon paint jobs" : "New items", "New weapon skin"], L:["New items", "New DLC pack"]}[kind];
     const w = kind === "G" ? l.map(r => { const g = ids.guns[r[1]]; return {w:g == null ? "A" : ids.weapons[g][2], g:g == null ? "A" : `w${g}`, k:[r[1].slice(0, 8) + id]}; })
       : kind === "V" || kind === "P" ? [...new Set(l.map(r => r[1]))].map(o => ({w:o, g:o, k:[o + id]})) : [{w:"A", g:"A", k:[(kind === "L" ? "L" : "A") + id], ...(kind === "S" ? {u:"U" + id} : {})}];
-    const x = {c, n, i:ids.icons.new, s:[[NEWER, "", "", "ok", 0]], w, new:1, d:"A save loaded here has this unlock, but it isn't in the game files this tracker was built from (version 1.40). It most likely came with a newer update. Its name and picture will show once the tracker is updated."};
+    const x = {c, n, i:ids.icons.new, s:[[NEWER, "", "", "ok", 0]], w, new:1, d:"A save loaded here has this unlock, but it isn't in the game files this tracker was built from (version 1.40). It most likely came with a newer update, or an update since removed it from the game. If it's new, its name and picture will show once the tracker is updated."};
     rows.push(x); (names.get(n) || names.set(n, []).get(n)).push(x);
   }
   for (const l of names.values()) if (l.length > 1) l.forEach((x, i) => x.n += ` ${i + 1}`);

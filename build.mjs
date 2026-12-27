@@ -28,7 +28,7 @@ function write(dir, title, text, {image = "og.png", body = "", lost = false, big
 <meta name="description" content="${esc(text)}">
 ${lost ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(same ? SITE + same : url)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(title || NAME)}"><meta property="og:description" content="${esc(text)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(SITE + image)}"><meta name="twitter:card" content="${big ? "summary_large_image" : "summary"}">`}
-<meta name="theme-color" content="#ff9c00">
+<meta name="theme-color" content="#ff9c00"><meta name="darkreader-lock">
 <link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css${v}">
 <style>.js .plain,html:not(.js) :is(.wait,.who,.side3){display:none}main .plain a{color:var(--O)}</style>
 </head>
