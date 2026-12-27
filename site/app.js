@@ -21,6 +21,8 @@ const counts = (x, w) => src(x, w)[3] === "ok" || has(w);
 const core = w => !!w.u && own.has(w.u) && !has(w);   // found, waiting at the forge
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({v:2, own:[...own], label, fresh})); } catch {} };
 const tally = (test, who) => { let h = 0, t = 0, c = 0; for (const x of data) for (const w of x.w) if ((!who || w.w === who) && test(x, w) && counts(x, w)) { t++; if (has(w)) h++; else if (core(w)) c++; } return [h, t, c]; };
+// Counts whatever one unlock gives together, such as a season reward for all four dwarves, as one. It's done once everything in it is there.
+const once = () => { const G = new Map(); let n = 0; for (const x of data) for (const w of x.w) if (counts(x, w)) { const k = w.t || `s${n++}`; G.set(k, (G.get(k) ?? true) && has(w)); } return [[...G.values()].filter(Boolean).length, G.size]; };
 const pct = ([h, t]) => t ? h / t * 100 : 0;
 
 // ---- addresses. On claude.ai the pages are #names. The website (WEB) has a real address for every page, type, unlock method and item.
@@ -84,7 +86,7 @@ function nav() {
 
 function overview() {
   stay();
-  const all = tally(() => true);
+  const all = tally(() => true), un = once();
   const block = (k, who) => {
     const rings = l => `<div class="rings">${l.map(([c, n]) => `<a href="${link(k, c)}" data-cat="${esc(c)}"><div class="ring num" style="--v:${pct(n)}%;--u:${pct([n[0] + n[2], n[1]])}%"><b>${n[0]}<small>of ${n[1]}</small></b></div><span>${ic(ids.icons.type[c])}${esc(c)}</span></a>`).join("")}</div>`;
     const tot = tally(() => true, who), cats = ORDER.map(c => [c, tally(x => x.c === c, who)]).filter(c => c[1][1]);
@@ -92,7 +94,8 @@ function overview() {
     ${GROUPS.map(([g, l], gi) => { const in_ = cats.filter(c => l.includes(c[0])); if (!in_.length) return ""; const n = tally(x => l.includes(x.c), who); return `<h3><a href="${link(k, "@" + g)}" data-cat="@${g}">${ic(gi ? ids.icons.group.Cosmetics : ids.icons.group[who])}${g}</a><span class="num">${fmt(n[0])} of ${fmt(n[1])}${forge(n[2])}</span></h3>${rings(in_)}`; }).join("")}${cats.some(c => groupOf(c[0]) < 0) ? rings(cats.filter(c => groupOf(c[0]) < 0)) : ""}</section>`;
   };
   const line = (v, n, i, top) => { const c = tally((x, w) => inWay(x, w, v)); return !c[1] ? "" : `<a href="${link("everything", "", v)}" data-way="${esc(v)}"${top ? ' class="top"' : ""}>${ic(i)}<span>${esc(n)}</span><span class="num">${fmt(c[0])} of ${fmt(c[1])}</span>${bar(c)}</a>`; };
-  $("main").innerHTML = `<section class="dw hero" style="--c:var(--O)"><h2>${fmt(all[1] - all[0])} unlocks to go</h2><button id="snap" aria-haspopup="dialog">Save as image</button><span class="num">${fmt(all[0])} of ${fmt(all[1])}, ${Math.floor(pct(all))}%${forge(all[2])}</span>${bar(all)}</section>` +
+  $("main").innerHTML = `<section class="dw hero" style="--c:var(--O)"><h2>${fmt(all[1] - all[0])} items to go</h2><button id="snap" aria-haspopup="dialog">Save as image</button><p class="num"><b>${fmt(all[0])} of ${fmt(all[1])} items</b>, ${Math.floor(pct(all))}%${forge(all[2])}<small>A hat for all four dwarves counts as 4</small></p>${bar(all)}
+    <p class="num"><b>${fmt(un[0])} of ${fmt(un[1])} unlocks</b>, ${Math.floor(pct(un))}%<small>Whatever unlocks together counts as 1</small></p>${bar(un)}</section>` +
     Object.entries(LETTER).map(([k, w]) => block(k, w)).join("") +
     `<section class="dw"><h2>By unlock method</h2><div class="ways">${ids.ways.map(([g, i, subs]) => { const top = line(g, g, i, true); return top && `<div class="way">${top}${subs.map(([s, j]) => line(`${g}|${s}`, s, j)).join("")}</div>`; }).join("")}</div></section>`;
 }
@@ -624,7 +627,7 @@ async function share(by) {
   try {
     sheets ??= Promise.all([picture("icons.webp"), picture("wear.webp")]).catch(e => { sheets = null; throw e; });
     const [icons, wear] = await sheets, S = {icons, wear, cols:ids.cols, wearCols:ids.wear[0], mono}, n = tally(() => true), way = v => tally((x, w) => inWay(x, w, v));
-    const d = {total:n, title:"DEEP ROCK GALACTIC UNLOCKS", when:new Date().toLocaleDateString("en-US", {month:"long", day:"numeric", year:"numeric"})};
+    const d = {total:n, once:once(), title:"DEEP ROCK GALACTIC UNLOCKS", when:new Date().toLocaleDateString("en-US", {month:"long", day:"numeric", year:"numeric"})};
     if (sort !== "way") Object.assign(d, {lanes:Object.entries(LETTER).map(([k, w]) => ({n:PAGES[k], c:css.getPropertyValue("--" + w).trim(), i:I.face[w], v:tally(() => true, w)})), types:ORDER.map(c => ({n:c, i:I.type[c], v:tally(x => x.c === c)})).filter(t => t.v[1])});
     if (sort !== "type") d.ways = ids.ways.map(([g, i, subs]) => ({n:g, i, v:way(g), subs:subs.map(([s, j]) => ({n:s, i:j, v:way(`${g}|${s}`)})).filter(s => s.v[1])})).filter(w => w.v[1]);
     const blob = await drawShare(d, S);
