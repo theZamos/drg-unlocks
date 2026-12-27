@@ -5,6 +5,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), SRC = path.join(HERE,
 const SITE = (process.argv[2] || process.env.SITE_URL || "http://localhost:8000").replace(/\/*$/, "/"), ROOT = new URL(SITE).pathname;
 const read = f => fs.readFileSync(path.join(SRC, f), "utf8"), json = f => JSON.parse(read(f)), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"})[c]);
 
+// Cloudflare Web Analytics: counts visits, on the live site only. Copies and test builds leave it out.
+const COUNTER = new URL(SITE).hostname === "drg-unlocks.com" ? `<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "1abb49f56a984fe49f9804aefc7cd9fa"}'></script>\n` : "";
+
 fs.rmSync(OUT, {recursive:true, force:true}); fs.mkdirSync(OUT, {recursive:true});
 for (const f of fs.readdirSync(SRC)) if (f !== "page.html") fs.cpSync(path.join(SRC, f), path.join(OUT, f), {recursive:true});
 const v = "?" + crypto.createHash("sha1").update(["app.js", "style.css", "viewer.js", "scene.js", "save.js", "share.js", "data.json", "ids.json", "plan.json", ...fs.readdirSync(path.join(SRC, "game")).map(f => "game/" + f)].map(read).join("")).digest("hex").slice(0, 8);
@@ -36,7 +39,7 @@ ${lost ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href=
 ${page.replace('id="nav"></div>', `id="nav">${Object.entries(PAGES).map(([d, [n]]) => a(d + "/", n, ' class="plain"')).join("")}</div>`)
   .replace("<p>Loading the catalog…</p></main>", `<p class="wait">Loading the catalog…</p><div class="plain">${body}</div></main><noscript><p class="wrap">This page needs JavaScript to track your progress.</p></noscript>`)}
 ${["save", "share", "viewer", "scene", "app"].map(f => `<script src="${f}.js${v}"></script>`).join("\n")}
-</body>
+${COUNTER}</body>
 </html>
 `;
   const f = lost ? path.join(OUT, "404.html") : path.join(OUT, dir, "index.html"); fs.mkdirSync(path.dirname(f), {recursive:true}); fs.writeFileSync(f, html);
