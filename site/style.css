@@ -149,7 +149,7 @@ dialog::backdrop{background:#000b}
 #view .sw .ic{--z:100%;aspect-ratio:1;height:auto}
 #view .sw i.hue{width:78%;aspect-ratio:1;clip-path:var(--hex)}
 #view .sw .std{font:14px/1 Text,var(--plain)}
-@media(max-width:760px){#view .in{grid-template-columns:minmax(0,1fr);grid-template-rows:46% minmax(0,1fr)}#view .side{padding:16px}}
+@media(max-width:760px) and (max-aspect-ratio:5/4){#view .in{grid-template-columns:minmax(0,1fr);grid-template-rows:46% minmax(0,1fr)}#view .side{padding:16px}}
 .it b{font:400 20px/1.1 Head,var(--alt);padding-top:4px}
 .it p{grid-column:2;margin:0;font-size:16px;color:var(--soft);line-height:1.3}
 .info{width:32px;height:34px;min-height:0;padding:0;border:0;background:none;color:#9a917e;grid-column:3;grid-row:1;display:grid;place-items:center}
@@ -216,3 +216,12 @@ html:lang(ja){--alt:"Hiragino Sans","Yu Gothic UI",Meiryo,"Noto Sans JP","Noto S
 :is(:lang(ja),:lang(zh)) :is(h1,h2,h3,h4,h5,h6,button,.it b,.rings span){word-break:auto-phrase}:lang(ko){word-break:keep-all}
 :lang(ar) :is(h1,h2,h3,h4,h5,h6,button,nav a,b){line-height:1.35}
 @media(max-width:560px){html:not(:lang(en)) .lane h2{font-size:19px;inset-inline-end:78px}html:not(:lang(en)) .lane h2 span{font-size:14px}}
+/* phones: the header's buttons share full rows, the tabs and menus keep their words whole */
+@media(max-width:560px){.top .side3{width:100%;gap:8px}.top .side3>*{flex:1 1 auto}#lang{max-width:none;flex:1 1 130px}.top .side3 .main{flex:1 0 calc(100% - 14px);margin-inline:7px}
+.seg{width:100%}.seg button{flex:1 1 auto;padding-inline:8px}.drop{padding-inline:10px 32px;font-size:18px}.drop::after{inset-inline-end:11px}.drop.on{padding-inline-end:44px}}
+@media(max-width:400px){.pick+.pick{flex-grow:1.35}.drop{font-size:16px;gap:7px}.seg button{font-size:17px;padding-inline:6px}.rings{grid-template-columns:repeat(2,minmax(0,1fr))}.rings a{padding-inline:4px}}
+@media(max-width:350px){.way .top{font-size:19px;gap:8px}.way .top .ic{--z:34px}main h3{font-size:22px}.chips.guns{grid-template-columns:repeat(auto-fill,46px)}.chips.guns button{grid-column-start:auto!important}}
+/* long words, mostly in other languages, break instead of running out of their box */
+:is(.it b,.it p,.rings a>span span,.rings a>span,.way .top span,.way span,.big :is(h3,h4,h5) span,.big h5,main :is(h2,h3),.lane h2,.tip b,.tip p,.tip li,#view :is(h2,h3,h6,p,li),.pop :is(h2,h3,p)):not(.num){overflow-wrap:anywhere;min-width:0}
+:not(:lang(en)):is(.it b,.it p,.rings a>span,.way .top span,.way span,.big :is(h3,h4,h5) span,main h2,.lane h2,.tip b,.tip p,.tip li,#view :is(h2,p,li)):not(.num){hyphens:auto;hyphenate-limit-chars:10 4 4}
+#extra{flex:none}
