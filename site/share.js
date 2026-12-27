@@ -1,4 +1,4 @@
-// Draws the overview as a picture to share. d.total and every v are [have, all, unforged]; i is a cell in an icon sheet.
+// Draws the overview as a picture to share. d.once is [have, all], counting what comes together as one. d.total and every v are [have, all, unforged]; i is a cell in an icon sheet.
 // S: {icons, wear, cols, wearCols, mono} are the icon sheets, their width in cells, and which icons are drawn orange.
 async function sharePen(H, d, S) {
   const W = 1600, c = document.createElement("canvas"); c.width = W; c.height = H;
@@ -18,7 +18,11 @@ async function sharePen(H, d, S) {
   text(d.title, 56, 92, "62px Head", O); text(d.when, W - 56, 88, "22px Num", soft, "right");
   g.beginPath(); g.moveTo(40, 122); g.lineTo(W - 40, 122); g.lineTo(W - 40, H - 90); g.lineTo(W - 74, H - 56); g.lineTo(40, H - 56); g.closePath(); g.fillStyle = "#0a0805c4"; g.fill(); g.fillStyle = O; g.fillRect(40, 118, W - 80, 6);
   text("drg-unlocks.com", 56, H - 18, "30px Head", O); text("A fan-made tracker. Not made or endorsed by Ghost Ship Games.", W - 56, H - 20, "20px Text", soft, "right");
-  const total = (x, y) => { const w = text(`${pct(d.total)}%`, x, y, "132px Head", "#fff"); text(`${fmt(d.total[0])} of ${fmt(d.total[1])}`, x + w + 26, y - 50, "34px Num", "#fff"); text(d.total[2] ? `unlocked, ${fmt(d.total[2])} unforged` : "unlocked", x + w + 26, y - 10, "29px Text", soft); };
+  const total = (x, y) => {
+    const w = x + text(`${pct(d.total)}%`, x, y, "132px Head", "#fff") + 26, k = d.total[2] ? 0 : 8;
+    text(`${fmt(d.total[0])} of ${fmt(d.total[1])} items`, w, y - 68 + k, "32px Num", "#fff"); text(`${fmt(d.once[0])} of ${fmt(d.once[1])} unlocks, ${pct(d.once)}%`, w, y - 32 + k, "25px Num", soft);
+    if (d.total[2]) text(`${fmt(d.total[2])} unforged`, w, y - 1, "25px Text", U);
+  };
   return {W, g, O, soft, fmt, pct, icon, text, bar, hex, total, done:() => new Promise(r => c.toBlob(r, "image/png"))};
 }
 
