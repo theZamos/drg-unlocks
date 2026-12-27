@@ -1,12 +1,12 @@
 These fonts are used under the SIL Open Font License 1.1.
 
-== head.woff2 ==
+== head.woff2, head-ext.woff2 ==
 Copyright 2018 The Staatliches Authors (https://github.com/googlefonts/staatliches)
 
-== text.woff2,bold.woff2 ==
+== text, bold and head-cyrillic (.woff2; in the Cyrillic ones, some letters point to other shapes from the same font) ==
 Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)
 
-== num.woff2 ==
+== num.woff2, num-ext.woff2 ==
 Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

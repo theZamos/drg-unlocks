@@ -1,15 +1,22 @@
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt = n => n.toLocaleString("en-US");
-const DW = {D:"Driller", E:"Engineer", G:"Gunner", S:"Scout", A:"Shared"};
-const PAGES = {overview:"Overview", driller:"Driller", engineer:"Engineer", gunner:"Gunner", scout:"Scout", shared:"Shared gear", everything:"All items"};
+// ---- languages. The page is written in English; a language file (window.LANG, loaded before this) has the game's own words for items and terms, and translations of the rest.
+// The code keeps working with the English names inside; T is applied only where something is shown.
+const LANG = window.LANG || {}, WORDS = LANG.ui || {}, CODE = LANG.code || "en", EN = CODE === "en", LOC = LANG.loc || "en-US";
+const T = (s, v) => { const t = WORDS[s] ?? s ?? ""; return v ? t.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m) : t; };
+const fmt = n => n.toLocaleString(LOC), of = (a, b) => T("{a} of {b}", {a:fmt(a), b:fmt(b)});
+const day = (t, o = {year:"numeric"}) => new Date(t).toLocaleDateString(LOC, {month:"long", day:"numeric", ...o});
+const DW = {D:T("Driller"), E:T("Engineer"), G:T("Gunner"), S:T("Scout"), A:EN ? "Shared" : T("Shared gear")};
+const PAGES = {overview:T("Overview"), driller:T("Driller"), engineer:T("Engineer"), gunner:T("Gunner"), scout:T("Scout"), shared:T("Shared gear"), everything:T("All items")};
 const LETTER = {driller:"D", engineer:"E", gunner:"G", scout:"S", shared:"A"};
 const ORDER = ["Overclocks","Weapon frameworks","Weapon paint jobs","Traversal tool paint jobs","Armor","Armor paint jobs","Headwear","Beards","Moustaches","Sideburns","Eyebrows","Hair colors","Skin colors","Tattoos","Victory moves","Pickaxe","Bosco","Drinks","New items"];
 const GROUPS = [["Equipment", ["Overclocks","Weapon frameworks","Weapon paint jobs","Traversal tool paint jobs"]], ["Cosmetics", ["Armor","Armor paint jobs","Headwear","Beards","Moustaches","Sideburns","Eyebrows","Hair colors","Skin colors","Tattoos","Victory moves"]]];
 const groupOf = c => GROUPS.findIndex(g => g[1].includes(c));
 const BOSCO = ["Frameworks", "Paint jobs"];
 const KEY = "drg-tracker-1", NEWER = "Newer than this tracker";
+// The line under the title: a plain sentence, or {f: file name, t: time, k: 1 when the page keeps up with the file}. Older visits stored it as English text.
+const about = l => { const m = typeof l === "string" && /^Showing (.+), loaded (.+)$/.exec(l), t = m && Date.parse(m[2]); if (t) l = {f:m[1], t}; if (l?.f && CODE === "ar") l = {...l, f:`\u2066${l.f}\u2069`}; return !l ? "" : typeof l === "string" ? T(l) : l.k ? T("Keeping up with {x}, saved {d}", {x:l.f, d:new Date(l.t).toLocaleString(LOC, {month:"long", day:"numeric", hour:"numeric", minute:"2-digit"})}) : T("Showing {x}, loaded {d}", {x:l.f, d:day(l.t)}); };
 let data = [], base = [], fresh = [], mono = new Set(), ids, own = new Set(), label = "", last = null, timer;
 let f = {q:"", show:"missing", by:"type", cat:"", way:"", extra:false};
 
@@ -27,6 +34,7 @@ const pct = ([h, t]) => t ? h / t * 100 : 0;
 
 // ---- addresses. On claude.ai the pages are #names. The website (WEB) has a real address for every page, type, unlock method and item.
 const SITE = window.SITE || {}, WEB = !!SITE.web, DIR = {overview:"", driller:"driller", engineer:"engineer", gunner:"gunner", scout:"scout", shared:"shared-gear", everything:"all"};
+const PRE = WEB && !EN ? LANG.dir + "/" : "";   // each language has its own copy of every address
 let spot = "overview", lost = false, hold = false;   // hold: an item is about to open, so its address stays
 const page = () => { if (WEB) return spot; const h = location.hash.slice(1); return PAGES[h] ? h : "overview"; };
 const slug = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’".]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -38,12 +46,12 @@ function link(k, cat = "", way = "", o = {}) {
   const own = k === "everything" && !cat && (way || o.by === "way"), p = own ? `unlocks/${way ? waySlug(way) + "/" : ""}` : `${DIR[k] ? DIR[k] + "/" : ""}${cat ? catSlug(cat) + "/" : ""}`, q = new URLSearchParams();
   if (way && !own) q.set("unlock", waySlug(way).replace("/", ".")); if (o.by === "way" && !own) q.set("sort", "unlock"); if (o.by === "type" && own) q.set("sort", "type");
   if (o.show && o.show !== "missing") q.set("show", o.show); if (o.q) q.set("q", o.q); if (o.extra) q.set("dlc", "1");
-  return (p || "./") + (`${q}` ? "?" + q : "");
+  return (PRE + p || "./") + (`${q}` ? "?" + q : "");
 }
 const here = () => link(page(), f.cat, f.way, f);
 // Reads an address into the page's state. fresh: opened directly, so anything it doesn't mention goes back to normal.
 function route(url, fresh) {
-  const root = new URL(document.baseURI), u = new URL(url, root), p = decodeURIComponent(u.pathname.slice(root.pathname.length)).split("/").filter(x => x && x !== "index.html"), q = u.searchParams; let item = null;
+  const root = new URL(document.baseURI), u = new URL(url, root), p = decodeURIComponent(u.pathname.slice(root.pathname.length)).split("/").filter(x => x && x !== "index.html"), q = u.searchParams; let item = null; if (PRE && p[0] === LANG.dir) p.shift();
   lost = hold = false; f.cat = f.way = f.q = "";
   if (p[0] === "item" && p[1]) { item = data.findIndex(x => x.id === p[1]); if (item < 0) { item = null; lost = true; } spot = "everything"; f.cat = item === null ? "" : data[item].c; f.by = "type"; hold = item !== null; return item; }
   if (p[0] === "unlocks") { spot = "everything"; f.by = "way"; f.way = p[1] ? waysAll().find(w => waySlug(w) === p.slice(1).join("/")) || "" : ""; lost = !!p[1] && !f.way; }
@@ -54,20 +62,21 @@ function route(url, fresh) {
   return null;
 }
 // Titles for the browser tab; build.mjs writes the same ones into the pages.
-const wayName = v => { const [g, w] = v.split("|"); return w ? w + ({"Performance passes":" performance pass", "Cosmetic trees":" cosmetic tree"}[g] || "") : g; };
+const wayName = v => { const [g, w] = v.split("|"); if (!EN) return w && /^(Perf|Cosmetic trees)/.test(g) ? `${T(g)}, ${T(w)}` : T(w || g); return w ? w + ({"Performance passes":" performance pass", "Cosmetic trees":" cosmetic tree"}[g] || "") : g; };
 function headline() {
+  if (!EN) { const p = page(), dwarf = LETTER[p] && p !== "shared", what = V ? "" : [f.cat && T(f.cat.replace("@", "").replace("|", " ")), f.way && wayName(f.way)].filter(Boolean).join(", "); return V ? `${V.x.n}, ${kindOf(V.x)}` : what ? dwarf ? `${PAGES[p]}: ${what}` : what : p === "everything" && f.by === "way" ? T("All unlock methods") : p === "overview" ? "" : PAGES[p]; }
   if (V) return `${V.x.n}, ${kindOf(V.x)}`;
   const p = page(), c = f.cat.replace("@", "").replace(/\|(.)/, (_, l) => " " + l.toLowerCase()), dwarf = LETTER[p] && p !== "shared";
   return [c ? dwarf ? `${PAGES[p]} ${c.toLowerCase()}` : {Pickaxe:"Pickaxe parts", Bosco:"Bosco unlocks"}[c] || c : dwarf ? `${PAGES[p]} unlocks` : p === "everything" && f.by === "way" ? f.way ? "" : "All unlock methods" : p === "overview" ? "" : PAGES[p], f.way && wayName(f.way)].filter(Boolean).join(", ");
 }
-const titled = () => { if (WEB) { const t = headline(); document.title = t ? `${t} | Deep Rock Galactic Unlock Tracker` : "DRG Unlock Tracker | Deep Rock Galactic overclocks and cosmetics"; } };
+const titled = () => { if (WEB) { const t = headline(); document.title = t ? `${t} | Deep Rock Galactic Unlock Tracker` : EN ? "DRG Unlock Tracker | Deep Rock Galactic overclocks and cosmetics" : `DRG Unlock Tracker | ${T("Deep Rock Galactic unlocks")}`; } };
 const stay = () => { if (WEB && !V && !hold) { try { history.replaceState(null, "", here()); } catch {} titled(); } };
 const say = (text, good) => { const m = $("msg"); m.hidden = !text; m.className = good ? "good" : ""; m.firstElementChild.textContent = text; };
 
 const cellAt = n => `${n % ids.cols / (ids.cols - 1) * 100}% ${Math.floor(n / ids.cols) / (ids.rows - 1) * 100}%`;
 const ic = n => n == null ? "" : mono.has(n) ? `<i class="ic m" aria-hidden="true" style="--p:${cellAt(n)}"></i>` : n >= 5000 ? `<i class="ic b" aria-hidden="true" style="background-position:${(n - 5000) % ids.wear[0] / (ids.wear[0] - 1) * 100}% ${Math.floor((n - 5000) / ids.wear[0]) / (ids.wear[1] - 1) * 100}%"></i>` : `<i class="ic" aria-hidden="true" style="background-position:${n % ids.cols / (ids.cols - 1) * 100}% ${Math.floor(n / ids.cols) / (ids.rows - 1) * 100}%"></i>`;
 const bar = n => `<div class="bar"><i style="width:${pct(n)}%"></i>${n[2] ? `<i style="width:${n[2] / n[1] * 100}%"></i>` : ""}</div>`;
-const forge = n => n ? `, <span class="tag">${fmt(n)} unforged</span>` : "";
+const unf = n => T("{n} unforged", {n:fmt(n)}), forge = n => n ? `, <span class="tag">${unf(n)}</span>` : "";
 const inCat = (x, w, v) => !v || (v[0] === "@" ? GROUPS.some(g => g[0] === v.slice(1) && g[1].includes(x.c)) : v.startsWith("Bosco|") ? x.c === "Bosco" && +w.g[1] === BOSCO.indexOf(v.slice(6)) : x.c === v);
 const groupIcon = g => g ? ids.icons.group.Cosmetics : ids.icons.group[LETTER[page()]] ?? ids.icons.group.E;
 // Where an unlock is listed: its method, plus the event for retired anniversary hats (x.a). Totals still count it once.
@@ -75,29 +84,29 @@ const spots = (x, w) => x.a ? [src(x, w), [...x.a, ...src(x, w).slice(2)]] : [sr
 const inWay = (x, w, v) => { const [g, s] = v.split("|"); return spots(x, w).some(m => m[0] === g && (!s || m[1] === s)); };
 
 // The page tabs show only their icons when the names don't all fit.
-function fit() { const n = $("nav"); n.classList.remove("tight"); n.classList.toggle("tight", n.scrollWidth > n.clientWidth + 1); }
+function fit() { const n = $("nav"); const over = () => n.scrollWidth > n.clientWidth + 1; n.classList.remove("tight", "snug"); if (!EN) n.classList.toggle("snug", over()); if (over()) { n.classList.remove("snug"); n.classList.add("tight"); } }
 new ResizeObserver(fit).observe($("nav").parentElement); document.fonts?.ready.then(fit);
 function nav() {
   const p = page();
   $("nav").innerHTML = Object.entries(PAGES).map(([k, n]) => `<a href="${link(k)}" title="${n}"${k === p ? ' aria-current="page"' : ""}>${ic(LETTER[k] ? ids.icons.cls[LETTER[k]] : ids.icons.page[k])}<span>${n}</span></a>`).join("");
   fit();
-  $("who").textContent = label;
+  $("who").textContent = about(label);
 }
 
 function overview() {
   stay();
   const all = tally(() => true), un = once();
   const block = (k, who) => {
-    const rings = l => `<div class="rings">${l.map(([c, n]) => `<a href="${link(k, c)}" data-cat="${esc(c)}"><div class="ring num" style="--v:${pct(n)}%;--u:${pct([n[0] + n[2], n[1]])}%"><b>${n[0]}<small>of ${n[1]}</small></b></div><span>${ic(ids.icons.type[c])}${esc(c)}</span></a>`).join("")}</div>`;
+    const rings = l => `<div class="rings">${l.map(([c, n]) => `<a href="${link(k, c)}" data-cat="${esc(c)}"><div class="ring num" style="--v:${pct(n)}%;--u:${pct([n[0] + n[2], n[1]])}%"><b>${n[0]}<small>${EN ? "of" : "/"} ${n[1]}</small></b></div><span>${ic(ids.icons.type[c])}${esc(T(c))}</span></a>`).join("")}</div>`;
     const tot = tally(() => true, who), cats = ORDER.map(c => [c, tally(x => x.c === c, who)]).filter(c => c[1][1]);
-    return `<section class="dw" style="--c:var(--${who})"><a class="lane" href="${link(k)}" data-all><span class="hx">${ic(ids.icons.face[who])}</span><h2>${PAGES[k]}<span class="num">${fmt(tot[0])} of ${fmt(tot[1])}${tot[2] ? `, ${fmt(tot[2])} unforged` : ""}</span></h2><b>${Math.floor(pct(tot))}%</b>${bar(tot)}</a>
-    ${GROUPS.map(([g, l], gi) => { const in_ = cats.filter(c => l.includes(c[0])); if (!in_.length) return ""; const n = tally(x => l.includes(x.c), who); return `<h3><a href="${link(k, "@" + g)}" data-cat="@${g}">${ic(gi ? ids.icons.group.Cosmetics : ids.icons.group[who])}${g}</a><span class="num">${fmt(n[0])} of ${fmt(n[1])}${forge(n[2])}</span></h3>${rings(in_)}`; }).join("")}${cats.some(c => groupOf(c[0]) < 0) ? rings(cats.filter(c => groupOf(c[0]) < 0)) : ""}</section>`;
+    return `<section class="dw" style="--c:var(--${who})"><a class="lane" href="${link(k)}" data-all><span class="hx">${ic(ids.icons.face[who])}</span><h2>${PAGES[k]}<span class="num">${of(tot[0], tot[1])}${tot[2] ? `, ${unf(tot[2])}` : ""}</span></h2><b>${Math.floor(pct(tot))}%</b>${bar(tot)}</a>
+    ${GROUPS.map(([g, l], gi) => { const in_ = cats.filter(c => l.includes(c[0])); if (!in_.length) return ""; const n = tally(x => l.includes(x.c), who); return `<h3><a href="${link(k, "@" + g)}" data-cat="@${g}">${ic(gi ? ids.icons.group.Cosmetics : ids.icons.group[who])}${T(g)}</a><span class="num">${of(n[0], n[1])}${forge(n[2])}</span></h3>${rings(in_)}`; }).join("")}${cats.some(c => groupOf(c[0]) < 0) ? rings(cats.filter(c => groupOf(c[0]) < 0)) : ""}</section>`;
   };
-  const line = (v, n, i, top) => { const c = tally((x, w) => inWay(x, w, v)); return !c[1] ? "" : `<a href="${link("everything", "", v)}" data-way="${esc(v)}"${top ? ' class="top"' : ""}>${ic(i)}<span>${esc(n)}</span><span class="num">${fmt(c[0])} of ${fmt(c[1])}</span>${bar(c)}</a>`; };
-  $("main").innerHTML = `<section class="dw hero" style="--c:var(--O)"><h2>${fmt(all[1] - all[0])} items to go</h2><button id="snap" aria-haspopup="dialog">Save as image</button><p class="num"><b>${fmt(all[0])} of ${fmt(all[1])} items</b>, ${Math.floor(pct(all))}%${forge(all[2])}<small>A hat for all four dwarves counts as 4</small></p>${bar(all)}
-    <p class="num"><b>${fmt(un[0])} of ${fmt(un[1])} unlocks</b>, ${Math.floor(pct(un))}%<small>Whatever unlocks together counts as 1</small></p>${bar(un)}</section>` +
+  const line = (v, n, i, top) => { const c = tally((x, w) => inWay(x, w, v)); return !c[1] ? "" : `<a href="${link("everything", "", v)}" data-way="${esc(v)}"${top ? ' class="top"' : ""}>${ic(i)}<span>${esc(T(n))}</span><span class="num">${of(c[0], c[1])}</span>${bar(c)}</a>`; };
+  $("main").innerHTML = `<section class="dw hero" style="--c:var(--O)"><h2>${T("{n} items to go", {n:fmt(all[1] - all[0])})}</h2><button id="snap" aria-haspopup="dialog">${T("Save as image")}</button><p class="num"><b>${T("{a} of {b} items", {a:fmt(all[0]), b:fmt(all[1])})}</b>, ${Math.floor(pct(all))}%${forge(all[2])}<small>${T("A hat for all four dwarves counts as 4")}</small></p>${bar(all)}
+    <p class="num"><b>${T("{a} of {b} unlocks", {a:fmt(un[0]), b:fmt(un[1])})}</b>, ${Math.floor(pct(un))}%<small>${T("Whatever unlocks together counts as 1")}</small></p>${bar(un)}</section>` +
     Object.entries(LETTER).map(([k, w]) => block(k, w)).join("") +
-    `<section class="dw"><h2>By unlock method</h2><div class="ways">${ids.ways.map(([g, i, subs]) => { const top = line(g, g, i, true); return top && `<div class="way">${top}${subs.map(([s, j]) => line(`${g}|${s}`, s, j)).join("")}</div>`; }).join("")}</div></section>`;
+    `<section class="dw"><h2>${T("By unlock method")}</h2><div class="ways">${ids.ways.map(([g, i, subs]) => { const top = line(g, g, i, true); return top && `<div class="way">${top}${subs.map(([s, j]) => line(`${g}|${s}`, s, j)).join("")}</div>`; }).join("")}</div></section>`;
 }
 
 function scoped() {
@@ -110,59 +119,61 @@ function shell() {
   if (f.cat && !rows.some(r => r.w.some(w => inCat(r.x, w, f.cat)))) f.cat = "";
   if (f.way && !rows.some(r => r.w.some(w => inWay(r.x, w, f.way)))) f.way = "";
   $("main").innerHTML = `<h2 class="head">${PAGES[page()]}</h2>
-  <div class="tools"><div class="seg" role="group" aria-label="Show">${[["all","All"],["missing","Missing"],["forge","Unforged"],["have","Unlocked"]].map(([k, n]) => `<button data-show="${k}" aria-pressed="${f.show === k}">${n}</button>`).join("")}</div>
-  <div class="seg" role="group" aria-label="Group by">${[["type","By type"],["way","By unlock method"]].map(([k, n]) => `<button data-by="${k}" aria-pressed="${f.by === k}">${n}</button>`).join("")}</div>
-  <div class="picks"><div class="pick"><button class="drop" id="cat" aria-haspopup="listbox" aria-expanded="false" aria-label="Type"></button><button class="x" data-clear="cat" aria-label="Reset to all types" title="Reset to all types" hidden><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
-  <div class="pick"><button class="drop" id="way" aria-haspopup="listbox" aria-expanded="false" aria-label="Unlock method"></button><button class="x" data-clear="way" aria-label="Reset to all unlock methods" title="Reset to all unlock methods" hidden><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div></div>
-  <input type="search" id="q" placeholder="Search items" aria-label="Search items" value="${esc(f.q)}">
-  <label><input type="checkbox" id="extra"${f.extra ? " checked" : ""}> Also show DLC and unavailable items I don't have</label></div>
+  <div class="tools"><div class="seg" role="group" aria-label="${T("Show")}">${[["all","All"],["missing","Missing"],["forge","Unforged"],["have","Unlocked"]].map(([k, n]) => `<button data-show="${k}" aria-pressed="${f.show === k}">${T(n)}</button>`).join("")}</div>
+  <div class="seg" role="group" aria-label="${T("Group by")}">${[["type","By type"],["way","By unlock method"]].map(([k, n]) => `<button data-by="${k}" aria-pressed="${f.by === k}">${T(n)}</button>`).join("")}</div>
+  <div class="picks"><div class="pick"><button class="drop" id="cat" aria-haspopup="listbox" aria-expanded="false" aria-label="${T("Type")}"></button><button class="x" data-clear="cat" aria-label="${EN ? "Reset to all types" : T("All types")}" title="${EN ? "Reset to all types" : T("All types")}" hidden><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div>
+  <div class="pick"><button class="drop" id="way" aria-haspopup="listbox" aria-expanded="false" aria-label="${T("Unlock method")}"></button><button class="x" data-clear="way" aria-label="${EN ? "Reset to all unlock methods" : T("All unlock methods")}" title="${EN ? "Reset to all unlock methods" : T("All unlock methods")}" hidden><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div></div>
+  <input type="search" id="q" placeholder="${T("Search items")}" aria-label="${T("Search items")}" value="${esc(f.q)}">
+  <label><input type="checkbox" id="extra"${f.extra ? " checked" : ""}> ${T("Also show DLC and unavailable items I don't have")}</label></div>
   <p id="count" class="num" role="status"></p><div id="list"></div>`;
   list();
 }
 
-const cmp = (a, b) => { for (let i = 0; i < a.length; i++) { const d = typeof a[i] === "number" ? a[i] - b[i] : a[i].localeCompare(b[i], "en", {numeric:true}); if (d) return d; } return 0; };
+const cmp = (a, b) => { for (let i = 0; i < a.length; i++) { const d = typeof a[i] === "number" ? a[i] - b[i] : a[i].localeCompare(b[i], CODE, {numeric:true}); if (d) return d; } return 0; };
 const TYPES = ["Clean", "Balanced", "Unstable"], WHO = "DEGSA";
-const range = l => { const n = l.map(d => +/\d+$/.exec(d)?.[0]), a = Math.min(...n), b = Math.max(...n); return n.every(Boolean) ? (a === b ? `${a}` : `${a} to ${b}`) : ""; };
-const price = p => `${fmt(p[0])} credits${p[1] ? `, player rank ${p[1]}` : ""}`;
+const range = l => { const n = l.map(d => +/\d+$/.exec(d)?.[0]), a = Math.min(...n), b = Math.max(...n); return n.every(Boolean) ? (a === b ? `${a}` : T("{a} to {b}", {a, b})) : ""; };
+const price = p => EN ? `${fmt(p[0])} credits${p[1] ? `, player rank ${p[1]}` : ""}` : `${fmt(p[0])} ${T("Credits")}${p[1] ? `, ${T("Player rank")} ${p[1]}` : ""}`;
+// "Level 5", "Mastery 4" and so on; longer ones are in the language file whole
+const det = s => { if (EN || !s || WORDS[s]) return T(s); const m = /^(Level|Mastery|Reward|Player rank) (\d+)$/.exec(s); return !m ? s : m[1] === "Level" || m[1] === "Reward" ? T(`${m[1]} {n}`, {n:m[2]}) : `${T(m[1])} ${m[2]}`; };
 
 // One icon and name for each thing an entry can be unlocked for: a dwarf, a weapon, a pickaxe part.
 function forWhat(w) {
   const I = ids.icons, k = w.g[0], n = +w.g.slice(1);
-  if (k === "w") return {n:ids.weapons[n][0], i:ids.weapons[n][1], o:n};
-  if (k === "p") return {n:I.parts[n][0], i:I.parts[n][1], o:n};
-  if (k === "b") return {n:I.bosco[n][0], i:I.bosco[n][1], o:n};
+  if (k === "w") return {n:T(ids.weapons[n][0]), i:ids.weapons[n][1], o:n};
+  if (k === "p") return {n:T(I.parts[n][0]), i:I.parts[n][1], o:n};
+  if (k === "b") return {n:T(I.bosco[n][0]), i:I.bosco[n][1], o:n};
   return {n:DW[k], i:I.cls[k], o:WHO.indexOf(k)};
 }
 
 // Short requirement line under the name; the tooltip has the full story.
 function detail(x, ws) {
-  if (x.new) return f.by === "way" ? "" : NEWER;
+  if (x.new) return f.by === "way" ? "" : T(NEWER);
   const S = [...new Set(ws.map(w => src(x, w)))], a = S[0], way = f.by === "way", places = [...new Set(S.map(s => s[1] || s[0]))];
-  if (S.some(s => s[3] !== "ok") && S.length === 1) return way ? "" : a[0] === "Paid DLC" ? a[1] : a[1] === "Past events" ? "Past event" : "Unused or exclusive";
-  if (places.length > 1) return `${places.length} ways to unlock`;
-  const where = way ? "" : (/^Season \d/.exec(a[1])?.[0] ?? a[1] ?? "") + (a[0] === "Performance passes" ? " pass" : a[0] === "Cosmetic trees" ? " tree" : "");
-  let how = S.length === 1 ? a[5] ? price(a[5]) : a[2] : a[5] ? "Price varies by dwarf" : range(S.map(s => s[2])) ? `Levels ${range(S.map(s => s[2]))}` : "Varies";
-  if (x.c === "Overclocks") return [x.t, page() === "everything" ? "" : ""].filter(Boolean).join("");
-  if (a[0] === "Matrix Cores") return [way ? "" : "Matrix Core", x.r].filter(Boolean).join(", ");
-  return [where, how].filter(Boolean).join(way ? "" : ": ") || (way ? "" : a[0]);
+  if (S.some(s => s[3] !== "ok") && S.length === 1) return way ? "" : a[0] === "Paid DLC" ? T(a[1]) : T(a[1] === "Past events" ? "Past event" : "Unused or exclusive");
+  if (places.length > 1) return T("{n} ways to unlock", {n:places.length});
+  const where = way ? "" : !EN ? /^(Perf|Cosmetic trees)/.test(a[0]) ? `${T(a[0])} ${/\d/.exec(a[1])[0]}` : T(a[1]) : (/^Season \d/.exec(a[1])?.[0] ?? a[1] ?? "") + (a[0] === "Performance passes" ? " pass" : a[0] === "Cosmetic trees" ? " tree" : "");
+  let how = S.length === 1 ? a[5] ? price(a[5]) : det(a[2]) : a[5] ? T("Price varies by dwarf") : range(S.map(s => s[2])) ? EN ? `Levels ${range(S.map(s => s[2]))}` : T("Level {n}", {n:range(S.map(s => s[2]))}) : T("Varies");
+  if (x.c === "Overclocks") return T(x.t);
+  if (a[0] === "Matrix Cores") return [way ? "" : EN ? "Matrix Core" : T("Matrix Cores"), T(x.r)].filter(Boolean).join(", ");
+  return [where, how].filter(Boolean).join(way ? "" : ": ") || (way ? "" : T(a[0]));
 }
 // Sorted by unlock method there are no type headings, so the line names the type.
-const brief = (x, ws) => [f.by === "way" && x.c !== "Overclocks" ? x.c : "", detail(x, ws)].filter(Boolean).join(", ");
+const brief = (x, ws) => [f.by === "way" && x.c !== "Overclocks" ? T(x.c) : "", detail(x, ws)].filter(Boolean).join(", ");
 
 const model = (x, w) => w.m || x.m;
 const EYE = '<path d="M12 3.500h4.500V8M8 16.500H3.500V12M16.500 3.500 11.500 8.500M3.500 16.500l5-5"/>';
-const pic = (x, i, n) => WEB && !solid(x) ? `<button class="pic" data-view="${i}" aria-label="View ${esc(x.n)}" title="View">${ic(n)}<svg viewBox="0 0 20 20" aria-hidden="true">${EYE}</svg></button>` : x.w.some(w => model(x, w)) ? `<button class="pic" data-view="${i}" aria-label="View ${esc(x.n)} in 3D" title="View in 3D">${ic(n)}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10a7 3.4 0 1 0 5-3.2M8 3.6v3.6h3.4"/></svg></button>` : ic(n);
+const pic = (x, i, n) => WEB && !solid(x) ? `<button class="pic" data-view="${i}" aria-label="${EN ? `View ${esc(x.n)}` : `${T("View")}: ${esc(x.n)}`}" title="${T("View")}">${ic(n)}<svg viewBox="0 0 20 20" aria-hidden="true">${EYE}</svg></button>` : x.w.some(w => model(x, w)) ? `<button class="pic" data-view="${i}" aria-label="${EN ? `View ${esc(x.n)} in 3D` : `${T("View in 3D")}: ${esc(x.n)}`}" title="${T("View in 3D")}">${ic(n)}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10a7 3.4 0 1 0 5-3.2M8 3.6v3.6h3.4"/></svg></button>` : ic(n);
 
 const INFO = '<svg viewBox="0 0 27 30" aria-hidden="true"><path d="M13.500 1.500 25 8.200v13.600L13.500 28.500 2 21.800V8.200z"/><path class="i" d="M11.500 7h4v3.600h-4zM10 12.500h5.500V20H18v2.600H9.500V20H12v-4.900h-2z"/></svg>';
 function card({x, i, w:ws, k:key}) {
   const one = ws.length === 1, guns = ws.some(w => w.g[0] === "w"), color = new Set(ws.map(w => w.w)).size === 1 ? ws[0].w : LETTER[page()] || "A";
   const list = ws.map(w => ({w, j:x.w.indexOf(w), ...forWhat(w)})).sort((a, b) => WHO.indexOf(a.w.w) - WHO.indexOf(b.w.w) || a.o - b.o);
-  const state = w => has(w) ? w.u ? "forged" : "unlocked" : core(w) ? "found, not forged" : "missing";
-  const face = pic(x, i, (one || page() !== "everything" ? ws[0].i : null) ?? x.i), line = [esc(brief(x, ws)), one && core(ws[0]) ? '<span class="tag">Unforged</span>' : ""].filter(Boolean).join(", ");
-  const head = `${face}<b>${esc(x.n)}</b><button class="info" data-tip="${i}" aria-expanded="false" aria-label="Details for ${esc(x.n)}">${INFO}</button><p>${line}</p>`;
+  const state = w => EN ? has(w) ? w.u ? "forged" : "unlocked" : core(w) ? "found, not forged" : "missing" : T(has(w) ? w.u ? "Forged" : "Unlocked" : core(w) ? "Unforged" : "Missing");
+  const face = pic(x, i, (one || page() !== "everything" ? ws[0].i : null) ?? x.i), line = [esc(brief(x, ws)), one && core(ws[0]) ? `<span class="tag">${T("Unforged")}</span>` : ""].filter(Boolean).join(", ");
+  const head = `${face}<b>${esc(x.n)}</b><button class="info" data-tip="${i}" aria-expanded="false" aria-label="${EN ? `Details for ${esc(x.n)}` : `${T("Details")}: ${esc(x.n)}`}">${INFO}</button><p>${line}</p>`;
   if (one) return `<div data-k="${esc(key)}" class="it one${has(ws[0]) ? " done" : core(ws[0]) ? " core" : ""}" style="--c:var(--${color})"><button class="hit" data-i="${i}" data-j="${list[0].j}" aria-label="${esc(`${x.n}, ${list[0].n}: ${state(ws[0])}`)}"></button>${head}</div>`;
   // One unlock gives everything here: the whole card is a button too.
-  const pack = ws[0].t && ws.every(w => w.t === ws[0].t) ? `<button class="hit" data-i="${i}" data-j="${list[0].j}" aria-label="${esc(`${x.n}, all: ${state(ws[0])}`)}"></button>` : "";
+  const pack = ws[0].t && ws.every(w => w.t === ws[0].t) ? `<button class="hit" data-i="${i}" data-j="${list[0].j}" aria-label="${esc(`${x.n}, ${EN ? "all" : T("All")}: ${state(ws[0])}`)}"></button>` : "";
   // Weapon buttons: one row per dwarf, as wide as the dwarf with the most.
   const per = [..."DEGSA"].map(k => list.filter(l => l.w.w === k)).filter(l => l.length), most = Math.max(...per.map(l => l.length));
   const cols = per.length === 1 ? Math.min(6, most) : most === 1 ? per.length : most;
@@ -174,20 +185,20 @@ function tipHtml(x, ws) {
   const I = ids.icons, oc = x.c === "Overclocks", many = new Set(ws.map(w => w.g)).size > 1;
   const tint = (n, c) => { const p = `${n % ids.cols / (ids.cols - 1) * 100}% ${Math.floor(n / ids.cols) / (ids.rows - 1) * 100}%`; return `<i class="ic tint ${c || ""}" style="--m:url(icons.webp);-webkit-mask-size:var(--sheet);mask-size:var(--sheet);-webkit-mask-position:${p};mask-position:${p}"></i>`; };
   const pics = l => `<span class="for">${l.map(forWhat).sort((a, b) => a.o - b.o).map(t => ic(t.i).replace("<i ", `<i title="${esc(t.n)}" `)).join("")}</span>`;
-  const money = l => l.map(([r, n]) => `<span>${ic(r === "Credits" ? I.credits : I.res[r])}${fmt(n)} ${esc(r)}</span>`).join("");
+  const money = l => l.map(([r, n]) => `<span>${ic(r === "Credits" ? I.credits : I.res[r])}${fmt(n)} ${esc(T(r))}</span>`).join("");
   const split = key => { const m = new Map(); for (const w of ws) { const k = key(w); (m.get(k) || m.set(k, []).get(k)).push(w); } return [...m]; };
-  let h = `<header>${ic(x.i)}<b>${esc(x.n)}</b><span>${esc(oc ? `${x.t} overclock, ${ids.weapons[x.wp][0]}` : [x.c, x.r].filter(Boolean).join(", "))}</span></header>`;
+  let h = `<header>${ic(x.i)}<b>${esc(x.n)}</b><span>${esc(oc ? EN ? `${x.t} overclock, ${ids.weapons[x.wp][0]}` : `${T(x.t)}, ${T(ids.weapons[x.wp][0])}` : [T(x.c), T(x.r)].filter(Boolean).join(", "))}</span></header>`;
   if (x.d) h += `<p class="quote">${esc(x.d)}</p>`;
-  if (x.e) h += `<h6>Effects</h6><ul>${x.e.map(([t, g]) => `<li class="${g ? "good" : "bad"}">${tint(I.tri, "tri")}<span>${esc(t)}</span></li>`).join("")}</ul>`;
-  if (x.q) h += `<h6>Stat changes</h6><ul class="nums">${x.q.map(([l, k, v, g]) => `<li class="${g ? "good" : "bad"}">${tint(I.stat[k])}<span>${esc(l)}</span><span class="val num">${esc(v)}</span></li>`).join("")}</ul>`;
+  if (x.e) h += `<h6>${T("Effects")}</h6><ul>${x.e.map(([t, g]) => `<li class="${g ? "good" : "bad"}">${tint(I.tri, "tri")}<span>${esc(t)}</span></li>`).join("")}</ul>`;
+  if (x.q) h += `<h6>${T("Stat changes")}</h6><ul class="nums">${x.q.map(([l, k, v, g]) => `<li class="${g ? "good" : "bad"}">${tint(I.stat[k])}<span>${esc(T(l))}</span><span class="val num">${esc(v)}</span></li>`).join("")}</ul>`;
   const off = src(x, ws[0])[3];
-  if (x.u && (off === "none" || off === "past")) h += `<h6>How it was obtained</h6><p style="margin:0">${esc(x.u[0])}${x.u[1] ? ` <small>Source: ${esc(x.u[1])}</small>` : ""}</p>`;
+  if (x.u && (off === "none" || off === "past")) h += `<h6>${T("How it was obtained")}</h6><p style="margin:0">${esc(T(x.u[0]))}${x.u[1] ? ` <small>${esc(T("Source: {x}", {x:T(x.u[1])}))}</small>` : ""}</p>`;
   else {
     const S = split(w => src(x, w)).sort((a, b) => a[0][4] - b[0][4]);
-    if (!x.new) h += `<h6>How to unlock</h6><ul>${S.map(([m, l]) => `<li>${S.length > 1 && many ? pics(l) : ""}<span>${esc([m[1] || m[0], m[0] === "Performance passes" ? "performance pass" : m[0] === "Cosmetic trees" ? "cosmetic tree" : m[0] === "Paid DLC" ? "paid DLC" : "", m[2]].filter(Boolean).join(", "))}${m[5] ? `<span class="cost"><span>${ic(I.credits)}${fmt(m[5][0])} Credits</span>${m[5][1] ? `<span>${ic(I.rank)}Player rank ${m[5][1]}</span>` : ""}</span>` : ""}</span></li>`).join("")}</ul>`;
+    if (!x.new) h += `<h6>${T("How to unlock")}</h6><ul>${S.map(([m, l]) => `<li>${S.length > 1 && many ? pics(l) : ""}<span>${esc((EN ? [m[1] || m[0], m[0] === "Performance passes" ? "performance pass" : m[0] === "Cosmetic trees" ? "cosmetic tree" : m[0] === "Paid DLC" ? "paid DLC" : "", m[2]] : [wayName(`${m[0]}|${m[1]}`), m[0] === "Paid DLC" && T("Paid DLC"), det(m[2])]).filter(Boolean).join(", "))}${m[5] ? `<span class="cost"><span>${ic(I.credits)}${fmt(m[5][0])} ${T("Credits")}</span>${m[5][1] ? `<span>${ic(I.rank)}${T("Player rank")} ${m[5][1]}</span>` : ""}</span>` : ""}</span></li>`).join("")}</ul>`;
   }
-  if (x.b) for (const [k, t] of [["u", "Cost to unlock"], ["p", "Cost per round"]]) if (x.b[k]) h += `<h6>${t}</h6><div class="cost num">${money(x.b[k])}${k === "u" && x.b.r ? `<span>${ic(I.rank)}Player rank ${x.b.r}</span>` : ""}</div>`;
-  if (x.f) { const C = split(w => w.f || 0); h += `<h6>Forge cost${C.length > 1 ? " by dwarf" : ""}</h6><ul>${C.map(([k, l]) => `<li>${C.length > 1 ? pics(l) : ""}<span class="cost num">${money(x.f[k])}</span></li>`).join("")}</ul>`; }
+  if (x.b) for (const [k, t] of [["u", "Cost to unlock"], ["p", "Cost per round"]]) if (x.b[k]) h += `<h6>${T(t)}</h6><div class="cost num">${money(x.b[k])}${k === "u" && x.b.r ? `<span>${ic(I.rank)}${T("Player rank")} ${x.b.r}</span>` : ""}</div>`;
+  if (x.f) { const C = split(w => w.f || 0); h += `<h6>${T(C.length > 1 ? "Forge cost by dwarf" : "Forge cost")}</h6><ul>${C.map(([k, l]) => `<li>${C.length > 1 ? pics(l) : ""}<span class="cost num">${money(x.f[k])}</span></li>`).join("")}</ul>`; }
   return h;
 }
 
@@ -231,10 +242,10 @@ function build(keep) {
   const cats = new Set(), ways = new Set();   // filter choices that would list something
   let h = 0, t = 0, u = 0;
   for (const {x, i, w:all} of scoped()) {
-    const text = q && `${x.n} ${x.c} ${x.t || ""} ${x.r || ""} ${x.wp != null ? ids.weapons[x.wp][0] : ""}`.toLowerCase();
+    const wp = x.wp != null ? ids.weapons[x.wp][0] : "", text = q && `${x.n} ${x.c} ${x.t || ""} ${x.r || ""} ${wp}${EN ? "" : ` ${x.en || ""} ${T(x.c)} ${T(x.t)} ${T(x.r)} ${T(wp)}`}`.toLowerCase();
     const now = w => src(x, w)[3] === "ok" || f.extra || has(w);
     let ws = all.filter(w => now(w) || keep && vis.has(w));
-    if (q && !text.includes(q)) ws = ws.filter(w => `${src(x, w).slice(0, 3).join(" ")} ${forWhat(w).n}`.toLowerCase().includes(q));
+    if (q && !text.includes(q)) ws = ws.filter(w => `${src(x, w).slice(0, 3).join(" ")} ${EN ? "" : `${T(src(x, w)[0])} ${T(src(x, w)[1])} ${det(src(x, w)[2])}`} ${forWhat(w).n}`.toLowerCase().includes(q));
     if (!ws.length) continue;
     const some = l => l.length > 0, live1 = l => seen(l.filter(now)), seen = l => f.show === "missing" ? l.some(w => !has(w) && !core(w)) : f.show === "forge" ? l.some(core) : f.show === "have" ? l.some(has) : some(l);
     const mine = ws.filter(w => inCat(x, w, f.cat)), byWay = f.way ? ws.filter(w => inWay(x, w, f.way)) : ws, inside = mine.filter(w => byWay.includes(w));
@@ -256,11 +267,11 @@ function build(keep) {
       if (keep ? keep.has(key) : seen(l)) nodes[1].rows.push({x, i, w:l, k:key, label:path[2], key:order(x, l, m)});
     }
   }
-  const num = (n, id) => `<span class="num" data-h="${esc(id)}">${n.t ? `${fmt(n.h)} of ${fmt(n.t)}${forge(n.u)}` : "None yet"}</span>`, by = (a, b) => a.o - b.o;
-  const cards = (S, id) => { let out = "", last; for (const r of S.rows.sort((a, b) => cmp(a.key, b.key))) { const l = r.label?.n; if (out === "" || l !== last) out += `${out ? "</div>" : ""}${l ? `<h5>${ic(r.label.c)}${ic(r.label.i)}${esc(l)}${num(S.labs.get(l), `${id}/${l}`)}</h5>` : ""}<div class="grid">`; last = l; out += card(r); } return out + "</div>"; };
-  const count = `${fmt(t - h - u)} missing${u ? `, ${fmt(u)} unforged` : ""}, ${fmt(h)} of ${fmt(t)} unlocked`;
-  const html = [...tree.values()].sort(by).map(G => { const subs = [...G.kids.values()].filter(S => S.rows.length).sort(by); return subs.length ? `<section class="big" style="--c:var(--${who})"><h3>${ic(G.i)}<span>${esc(G.n)}</span>${num(G, G.n)}<div data-h="${esc(`bar ${G.n}`)}" style="grid-column:1/-1">${bar([G.h, G.t, G.u])}</div></h3>${subs.map(S => `${S.n ? `<h4>${ic(S.c)}${ic(S.i)}<span>${esc(S.n)}</span>${num(S, `${G.n}/${S.n}`)}</h4>` : ""}${cards(S, `${G.n}/${S.n}`)}`).join("")}</section>` : ""; }).join("")
-    || `<div class="none">${t && t === h && f.show === "missing" ? 'Everything here is unlocked. <button data-show="all" style="margin-left:10px">Show the items</button>' : f.show === "forge" && !q ? "Nothing here is waiting at the forge." : "No items match. Clear the search or choose other filters."}</div>`;
+  const num = (n, id) => `<span class="num" data-h="${esc(id)}">${n.t ? `${of(n.h, n.t)}${forge(n.u)}` : T("None yet")}</span>`, by = (a, b) => a.o - b.o;
+  const cards = (S, id) => { let out = "", last; for (const r of S.rows.sort((a, b) => cmp(a.key, b.key))) { const l = r.label?.n; if (out === "" || l !== last) out += `${out ? "</div>" : ""}${l ? `<h5>${ic(r.label.c)}${ic(r.label.i)}${esc(T(l))}${num(S.labs.get(l), `${id}/${l}`)}</h5>` : ""}<div class="grid">`; last = l; out += card(r); } return out + "</div>"; };
+  const SEP = EN ? ", " : " · ", count = `${T("{n} missing", {n:fmt(t - h - u)})}${u ? `${SEP}${unf(u)}` : ""}${SEP}${T("{a} of {b} unlocked", {a:fmt(h), b:fmt(t)})}`;
+  const html = [...tree.values()].sort(by).map(G => { const subs = [...G.kids.values()].filter(S => S.rows.length).sort(by); return subs.length ? `<section class="big" style="--c:var(--${who})"><h3>${ic(G.i)}<span>${esc(T(G.n))}</span>${num(G, G.n)}<div data-h="${esc(`bar ${G.n}`)}" style="grid-column:1/-1">${bar([G.h, G.t, G.u])}</div></h3>${subs.map(S => `${S.n ? `<h4>${ic(S.c)}${ic(S.i)}<span>${esc(T(S.n))}</span>${num(S, `${G.n}/${S.n}`)}</h4>` : ""}${cards(S, `${G.n}/${S.n}`)}`).join("")}</section>` : ""; }).join("")
+    || `<div class="none">${t && t === h && f.show === "missing" ? `${T("Everything here is unlocked.")} <button data-show="all" style="margin-inline-start:10px">${T("Show the items")}</button>` : T(f.show === "forge" && !q ? "Nothing here is waiting at the forge." : "No items match. Clear the search or choose other filters.")}</div>`;
   return {html, count, cats, ways, keys:[...tree.values()].flatMap(G => [...G.kids.values()].flatMap(S => S.rows.map(r => r.k)))};
 }
 
@@ -270,8 +281,8 @@ function list() {
   shown = new Set(r.keys); live = {cat:r.cats, way:r.ways};
   for (const [id, none] of [["cat", "All types"], ["way", "All unlock methods"]]) {
     const o = choices(id).find(o => o.v === f[id]), b = $(id);
-    b.innerHTML = f[id] && o ? `${ic(o.i)}<span>${esc(o.n)}</span>` : `<span>${none}</span>`;
-    b.setAttribute("aria-label", `${id === "cat" ? "Type" : "Unlock method"}: ${f[id] && o ? o.n : none}`);
+    b.innerHTML = f[id] && o ? `${ic(o.i)}<span>${esc(o.n)}</span>` : `<span>${T(none)}</span>`;
+    b.setAttribute("aria-label", `${T(id === "cat" ? "Type" : "Unlock method")}: ${f[id] && o ? o.n : T(none)}`);
     b.nextElementSibling.hidden = !f[id]; b.classList.toggle("on", !!f[id]);
   }
   $("count").textContent = r.count; $("list").innerHTML = r.html;
@@ -314,10 +325,10 @@ const every = (c, test) => data.filter(x => x.c === c && !x.new).flatMap(x => x.
 async function view(i, fromUrl) {
   hold = false;
   const x = data[i], all = (scoped().find(r => r.i === i) || {w:x.w}).w, ws = all.filter(w => model(x, w)), is3 = solid(x);
-  if (WEB && !fromUrl) history.pushState({in:1}, "", `item/${x.id}/`);
+  if (WEB && !fromUrl) history.pushState({in:1}, "", `${PRE}item/${x.id}/`);
   // weapons and Bosco face left, turned toward the viewer, like in the game's loadout screen
   yaw = x.c === "Bosco" ? 35 : GUNS.includes(x.c) ? 40 : 0; zoom = 1; scn = null; V = {x, ws, at:0, sel:{}, want:{}};
-  $("vname").textContent = x.n; $("vsub").textContent = x.c; $("vopt").innerHTML = ""; $("vmsg").textContent = is3 ? "Loading the model…" : "";
+  $("vname").textContent = x.n; $("vsub").textContent = T(x.c); $("vopt").innerHTML = ""; $("vmsg").textContent = is3 ? T("Loading the model…") : "";
   if (WEB) { V.all = all; $("vmore").innerHTML = tipHtml(x, all).replace(/<header>.*?<\/header>/s, ""); titled(); }
   $("vc").hidden = document.querySelector("#view .zoom").hidden = !is3; $("still").hidden = is3;
   const c = $("vc"); c.getContext("webgl2")?.clear?.(16640);
@@ -327,7 +338,7 @@ async function view(i, fromUrl) {
   try {
     studio ??= Studio(c, WEB ? {from:prov} : undefined).then(ok => { if (!ok) throw new Error("no webgl"); studio.ok = ok; return ok; });
     await studio;
-  } catch (e) { if (e.message !== "no webgl") studio = null; $("vmsg").textContent = e.message === "no webgl" ? "This browser can't show 3D. Turn on hardware acceleration to see it." : "The model didn't load. Close this and try again."; return; }
+  } catch (e) { if (e.message !== "no webgl") studio = null; $("vmsg").textContent = T(e.message === "no webgl" ? "This browser can't show 3D. Turn on hardware acceleration to see it." : "The model didn't load. Close this and try again."); return; }
   if (V?.x === x) options();
 }
 
@@ -344,19 +355,19 @@ function gunOptions() {
   const once = l => [...new Map(l.map(o => [o.x, o])).values()], sw = o => ({v:o.m, n:o.x.n, i:o.w.i ?? o.x.i, w:o.w, x:o.x});
   if (x.c === "Bosco") {
     const f = ws.find(w => w.g === "b0"), p = ws.find(w => w.g === "b1");
-    if (!f) G.push({id:"frame", n:"Framework", start:"", list:[{v:"", n:"Default", std:1}, ...sortBy(every("Bosco", w => w.g === "b0")).map(sw)]});
-    if (f) G.push({id:"wpaint", n:"Paint job", start:p ? asset(p) : "", list:[{v:"", n:"Default", std:1}, ...sortBy(every("Bosco", w => w.g === "b1"), o => o.w === p).map(sw)]});
+    if (!f) G.push({id:"frame", n:T("Framework"), start:"", list:[{v:"", n:T("Default"), std:1}, ...sortBy(every("Bosco", w => w.g === "b0")).map(sw)]});
+    if (f) G.push({id:"wpaint", n:T("Paint job"), start:p ? asset(p) : "", list:[{v:"", n:T("Default"), std:1}, ...sortBy(every("Bosco", w => w.g === "b1"), o => o.w === p).map(sw)]});
     return {tabs:[{n:"", w:[ws[0]]}], G, spec, frame:f ? asset(f) : "", stock:ids.bosco, paint:f ? "" : asset(p)};
   }
   const tool = x.c === "Traversal tool paint jobs", fits = ids.weapons.map((w, n) => n).filter(n => ids.stock[n] && ws.some(w => covers(w, n)) && (toolOf(ids.weapons[n][2]) === n) === tool);
   const tabs = [..."DEGS"].filter(k => fits.some(n => ids.weapons[n][2] === k)).map(k => ({n:DW[k], i:ids.icons.cls[k], k, w:[]}));
   V.at = Math.min(V.at, tabs.length - 1);
   const mine = fits.filter(n => ids.weapons[n][2] === tabs[V.at].k);
-  if (mine.length > 1) G.push({id:"gun", n:"Weapon", start:`${mine[0]}`, list:mine.map(n => ({v:`${n}`, n:ids.weapons[n][0], i:ids.weapons[n][1], w:ws.find(w => covers(w, n))}))});
+  if (mine.length > 1) G.push({id:"gun", n:T("Weapon"), start:`${mine[0]}`, list:mine.map(n => ({v:`${n}`, n:T(ids.weapons[n][0]), i:ids.weapons[n][1], w:ws.find(w => covers(w, n))}))});
   settle(G);
   const n = mine.length > 1 ? +V.sel.gun : mine[0], w = ws.find(w => covers(w, n)), fr = x.c === "Weapon frameworks";
-  if (fr) G.push({id:"wpaint", n:"Paint job", start:"", list:[{v:"", n:"Default", std:1}, ...sortBy(once(every("Weapon paint jobs", z => covers(z, n)))).map(sw)]});
-  else if (!tool) G.push({id:"frame", n:"Framework", start:"", list:[{v:"", n:"Default", std:1}, ...sortBy(once(every("Weapon frameworks", z => covers(z, n)))).map(sw)]});
+  if (fr) G.push({id:"wpaint", n:T("Paint job"), start:"", list:[{v:"", n:T("Default"), std:1}, ...sortBy(once(every("Weapon paint jobs", z => covers(z, n)))).map(sw)]});
+  else if (!tool) G.push({id:"frame", n:T("Framework"), start:"", list:[{v:"", n:T("Default"), std:1}, ...sortBy(once(every("Weapon frameworks", z => covers(z, n)))).map(sw)]});
   return {tabs, G, spec, frame:fr ? asset(w) : "", stock:ids.stock[n], paint:fr ? "" : asset(w), one:mine.length === 1 ? ids.weapons[n][0] : ""};
 }
 // Keep what was last picked when the list changes, matching by item or by the same set for another dwarf.
@@ -388,8 +399,8 @@ function compose() {
   let tabs = [];
   const guns = gun && gunOptions();
   if (gun) tabs = guns.tabs;
-  else if (pick) { const l = solid.slice().sort((a, b) => forWhat(a).o - forWhat(b).o); tabs = l.length > 1 ? [{n:"Whole pickaxe", w:l}, ...l.map(w => ({...forWhat(w), w:[w]}))] : [{n:"", w:l}]; }
-  else if (x.c === "Tattoos") { const l = ["L", "R"].map(k => armOf(x, ws, k)).filter(Boolean); tabs = l.map(([n, m]) => ({n, m, w:[ws[0]]})); }
+  else if (pick) { const l = solid.slice().sort((a, b) => forWhat(a).o - forWhat(b).o); tabs = l.length > 1 ? [{n:T("Whole pickaxe"), w:l}, ...l.map(w => ({...forWhat(w), w:[w]}))] : [{n:"", w:l}]; }
+  else if (x.c === "Tattoos") { const l = ["L", "R"].map(k => armOf(x, ws, k)).filter(Boolean); tabs = l.map(([n, m]) => ({n:T(n), arm:n, m, w:[ws[0]]})); }
   else if (who || armored) tabs = "DEGS".split("").flatMap(k => ws.filter(w => w.w === k).slice(0, 1)).map(w => ({n:DW[w.w], i:ids.icons.cls[w.w], w:[w]}));
   else tabs = [{n:"", w:[ws[0]]}];
   V.at = Math.min(V.at, tabs.length - 1);
@@ -404,27 +415,27 @@ function compose() {
     // A front blade also fits the back, so a set without its own back blade uses it on both sides.
     if (tab.w.length > 1 && !tab.w.some(z => z.g === "p1")) for (const z of tab.w) if (z.g === "p0") spec.p.push([asset(z), 180]);
     const l = sortBy(every("Pickaxe", z => z.g === "p6"), o => o.w === own1);
-    G.push({id:"pick", n:"Paint job", start:own1 ? asset(own1) : "", list:[{v:"", n:"Default", std:1}, ...l.map(o => ({v:o.m, n:o.x.n, i:o.w.z, w:o.w}))]});
+    G.push({id:"pick", n:T("Paint job"), start:own1 ? asset(own1) : "", list:[{v:"", n:T("Default"), std:1}, ...l.map(o => ({v:o.m, n:o.x.n, i:o.w.z, w:o.w}))]});
   } else if (x.c === "Armor paint jobs") {
     const p = P.find(name(a)), lock = p?.[3], l = sortBy(every("Armor", z => z.w === k)).filter(o => { const q = I.items[o.m]; return q && (lock ? o.m === lock : !q.o && !p?.[5].includes(o.m)); });
     spec.paint = P.indexOf(p); const list = l.map(o => ({v:o.m, n:o.x.n, i:o.w.i ?? o.x.i, w:o.w, x:o.x}));
     if (!lock && !list.some(o => o.v === MK1[k])) list.unshift({v:MK1[k], n:"MK1", i:ids.mk1[k]});
-    G.push({id:"armor", n:"Shown on", start:lock || MK1[k], list}); settle(G);
+    G.push({id:"armor", n:T("Shown on"), start:lock || MK1[k], list}); settle(G);
     spec.p = [[V.sel.armor, 0]];
   } else if (x.c === "Tattoos") {
-    spec.p = [["VAN_TattooPreviewArmor", 0]]; spec.tat = ["L", "R"].map(k => armOf(x, ws, k)?.[1]); spec.cam = tab.n === "Left arm" ? "LeftArm" : "RightArm";
+    spec.p = [["VAN_TattooPreviewArmor", 0]]; spec.tat = ["L", "R"].map(k => armOf(x, ws, k)?.[1]); spec.cam = tab.arm === "Left arm" ? "LeftArm" : "RightArm";
     const l = sortBy([...new Map(every("Skin colors", z => ws.some(w => w.w === z.w)).map(o => [o.m, o])).values()]);
-    G.push({id:"skin", n:"Skin color", start:"", list:[{v:"", n:"Default", hue:I.ruddy}, ...l.map(o => ({v:o.m, n:o.x.n, hue:I.skins.find(name(o.m))[1], w:o.w, x:o.x}))]});
+    G.push({id:"skin", n:T("Skin color"), start:"", list:[{v:"", n:T("Default"), hue:I.ruddy}, ...l.map(o => ({v:o.m, n:o.x.n, hue:I.skins.find(name(o.m))[1], w:o.w, x:o.x}))]});
     settle(G); spec.arms = V.sel.skin ? I.skins.find(name(V.sel.skin))[1] : I.ruddy; spec.skin = spec.arms;
   } else if (x.c === "Hair colors") { spec.p = I.hairset.map(n => [n, 0]); spec.hair = I.hairs.findIndex(name(a)); spec.cam = "FullHeadClose"; }
   else if (x.c === "Skin colors") { spec.skin = I.skins.find(name(a))?.[1]; spec.cam = "FullHeadClose"; }
   else if (!it) spec.cam = "FullHeadClose";
   else {
     spec.p = [[a, 0]]; if (x.c !== "Armor") spec.cls = k;
-    if (it.s.some(s => s[1] === "h" || s[1] === "t")) G.push({id:"hair", n:"Hair color", start:"", list:[{v:"", n:"Default red", hue:I.HAIR}, ...sortBy([...new Map(every("Hair colors", () => true).filter(o => ws.some(z => z.w === o.w.w)).map(o => [o.m, o])).values()]).map(o => ({v:o.m, n:o.x.n, hue:I.hairs.find(name(o.m))[1], w:o.w, all:o.x}))]});
+    if (it.s.some(s => s[1] === "h" || s[1] === "t")) G.push({id:"hair", n:T("Hair color"), start:"", list:[{v:"", n:T("Default red"), hue:I.HAIR}, ...sortBy([...new Map(every("Hair colors", () => true).filter(o => ws.some(z => z.w === o.w.w)).map(o => [o.m, o])).values()]).map(o => ({v:o.m, n:o.x.n, hue:I.hairs.find(name(o.m))[1], w:o.w, all:o.x}))]});
     if (it.s.some(s => s[1] === "p")) {
       const suit = x.c === "Armor", l = it.o ? [] : sortBy(every("Armor paint jobs", z => z.w === k), o => P.find(name(o.m))?.[3] === a).filter(o => { const p = P.find(name(o.m)); return p && (suit ? (!p[3] || p[3] === a) && !p[5].includes(a) && o.m !== it.d : !p[3]); });
-      if (l.length) G.push({id:"paint", n:"Armor paint job", start:"", list:[{v:"", n:suit ? "Its own colors" : "Default", std:1}, ...l.map(o => ({v:o.m, n:o.x.n, i:o.w.i ?? o.x.i, w:o.w, x:o.x}))]});
+      if (l.length) G.push({id:"paint", n:T("Armor paint job"), start:"", list:[{v:"", n:T(suit ? "Its own colors" : "Default"), std:1}, ...l.map(o => ({v:o.m, n:o.x.n, i:o.w.i ?? o.x.i, w:o.w, x:o.x}))]});
     }
   }
   settle(G);
@@ -437,13 +448,13 @@ function options() {
   const {x, ws} = V, I = studio.ok.I, {tabs, G, spec, guns, it, gun, pick} = compose();
   V.lists = G;
   const css = m => { const q = I.hue[m], h = v => `rgb(${v.map(c => Math.round(255 * Math.min(1, c * 1.3) ** (1 / 2.2))).join(" ")})`; return `radial-gradient(circle at 40% 35%,${h(q[0])},${h(q[1])} 95%)`; };
-  const state = o => !o.w ? "" : has(o.w) ? "Unlocked" : "Missing";
-  $("vsub").textContent = [x.c === "Pickaxe" ? "Pickaxe parts" : x.c, gun && guns.one].filter(Boolean).join(", ");
-  $("vopt").innerHTML = (tabs.length > 1 ? `<div class="tabs" role="group" aria-label="${pick ? "Part" : x.c === "Tattoos" ? "Arm" : "Dwarf"}">${tabs.map((t, j) => `<button data-at="${j}" aria-pressed="${j === V.at}">${t.i != null ? ic(t.i) : ""}${esc(t.n)}</button>`).join("")}</div>` : "") + (
-    G.map(g => { const cur = g.list.find(o => o.v === V.sel[g.id]) || g.list[0]; return `<div><h3>${esc(g.n)}<span>${esc([cur?.n, cur && state(cur)].filter(Boolean).join(", "))}</span></h3><div class="sw" role="group" aria-label="${esc(g.n)}">${g.list.map(o => `<button data-g="${g.id}" data-v="${esc(o.v)}" aria-pressed="${o.v === V.sel[g.id]}" aria-label="${esc([o.n, state(o)].filter(Boolean).join(", "))}" title="${esc([o.n, state(o)].filter(Boolean).join(", "))}">${o.hue != null ? `<i class="hue" style="background:${css(o.hue)}"></i>` : o.std ? `<span class="std">Default</span>` : ic(o.i)}</button>`).join("")}</div></div>`; }).join("") ||
-    `<p style="margin:0;color:var(--soft)">${gun ? "" : it?.o ? "This armor can't be repainted. It only comes in these colors." : / colors$/.test(x.c) ? (x.c === "Skin colors" ? "Shown on the plain mannequin." : "Shown on hair, eyebrows, moustache, sideburns and beard together.") : "This one has a single look, with no colors to choose."}</p>`);
+  const state = o => !o.w ? "" : T(has(o.w) ? "Unlocked" : "Missing");
+  $("vsub").textContent = [EN && x.c === "Pickaxe" ? "Pickaxe parts" : T(x.c), gun && T(guns.one)].filter(Boolean).join(", ");
+  $("vopt").innerHTML = (tabs.length > 1 ? `<div class="tabs" role="group" aria-label="${T("Shown on")}">${tabs.map((t, j) => `<button data-at="${j}" aria-pressed="${j === V.at}">${t.i != null ? ic(t.i) : ""}${esc(t.n)}</button>`).join("")}</div>` : "") + (
+    G.map(g => { const cur = g.list.find(o => o.v === V.sel[g.id]) || g.list[0]; return `<div><h3>${esc(g.n)}<span>${esc([cur?.n, cur && state(cur)].filter(Boolean).join(", "))}</span></h3><div class="sw" role="group" aria-label="${esc(g.n)}">${g.list.map(o => `<button data-g="${g.id}" data-v="${esc(o.v)}" aria-pressed="${o.v === V.sel[g.id]}" aria-label="${esc([o.n, state(o)].filter(Boolean).join(", "))}" title="${esc([o.n, state(o)].filter(Boolean).join(", "))}">${o.hue != null ? `<i class="hue" style="background:${css(o.hue)}"></i>` : o.std ? `<span class="std">${T("Default")}</span>` : ic(o.i)}</button>`).join("")}</div></div>`; }).join("") ||
+    `<p style="margin:0;color:var(--soft)">${gun ? "" : T(it?.o ? "This armor can't be repainted. It only comes in these colors." : / colors$/.test(x.c) ? (x.c === "Skin colors" ? "Shown on the plain mannequin." : "Shown on hair, eyebrows, moustache, sideburns and beard together.") : "This one has a single look, with no colors to choose.")}</p>`);
   const n = ++job;
-  studio.ok.scene(spec).then(s => { if (n !== job || V?.x !== x) return; scn = s; scn.time = 10; setTimeout(run); zoom = Math.max(low(), zoom); $("vfull").hidden = pick || gun; $("vmsg").textContent = matchMedia("(pointer:coarse)").matches ? "Swipe to turn, pinch to zoom" : "Drag to turn, scroll to zoom"; paint3(); }).catch(e => { if (n === job) $("vmsg").textContent = !WEB ? "The model didn't load. Close this and try again." : e.message === "need file" ? "This model isn't in the copy your browser keeps. Choose the game file again under 3D previews." : e.message === "no compressed textures" ? "This device's graphics can't show the game's textures." : "This model couldn't be read. The game may have changed since this page was last updated."; });
+  studio.ok.scene(spec).then(s => { if (n !== job || V?.x !== x) return; scn = s; scn.time = 10; setTimeout(run); zoom = Math.max(low(), zoom); $("vfull").hidden = pick || gun; $("vmsg").textContent = matchMedia("(pointer:coarse)").matches ? T("Swipe to turn, pinch to zoom") : T("Drag to turn, scroll to zoom"); paint3(); }).catch(e => { if (n === job) $("vmsg").textContent = T(!WEB ? "The model didn't load. Close this and try again." : e.message === "need file" ? "This model isn't in the copy your browser keeps. Choose the game file again under 3D previews." : e.message === "no compressed textures" ? "This device's graphics can't show the game's textures." : "This model couldn't be read. The game may have changed since this page was last updated."); });
 }
 $("vopt").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || !V) return;
@@ -475,14 +486,15 @@ $("view").addEventListener("click", e => { if (e.target === $("view")) shutView(
 // ---- website: still pictures, and 3D from the visitor's own game file
 function stills() {
   const {x, all} = V, who = new Set(all.map(w => w.w)), l = (x.v || []).filter(v => !v[0] || who.has(v[0])); V.at = Math.min(V.at, Math.max(0, l.length - 1)); const v = l[V.at];
-  $("still").innerHTML = v ? `<img src="s/${v[3]}.webp" alt="${esc([x.n, v[1]].filter(Boolean).join(", "))}">` : ic(all[0]?.i ?? x.i); $("still").classList.toggle("small", !v);
-  $("vsub").textContent = [x.c, x.t && `${x.t}, ${ids.weapons[x.wp][0]}`, x.r].filter(Boolean).join(", ");
-  $("vopt").innerHTML = (l.length > 1 ? `<div class="tabs" role="group" aria-label="Shown on">${l.map((v, j) => `<button data-still="${j}" aria-pressed="${j === V.at}">${v[2] != null ? ic(v[2]) : ""}${esc(v[1])}</button>`).join("")}</div>` : "") + (v && matchMedia("(any-pointer:fine)").matches ? `<div class="box"><h3>See it in 3D</h3><p>Turn it around and try every color, using your own copy of the game.</p><div class="row"><button class="main" id="to3">Turn on 3D</button></div></div>` : "");
+  $("still").innerHTML = v ? `<img src="s/${v[3]}.webp" alt="${esc([x.n, T(v[1])].filter(Boolean).join(", "))}">` : ic(all[0]?.i ?? x.i); $("still").classList.toggle("small", !v);
+  $("vsub").textContent = [T(x.c), x.t && `${T(x.t)}, ${T(ids.weapons[x.wp][0])}`, T(x.r)].filter(Boolean).join(", ");
+  $("vopt").innerHTML = (l.length > 1 ? `<div class="tabs" role="group" aria-label="${T("Shown on")}">${l.map((v, j) => `<button data-still="${j}" aria-pressed="${j === V.at}">${v[2] != null ? ic(v[2]) : ""}${esc(T(v[1]))}</button>`).join("")}</div>` : "") + (v && matchMedia("(any-pointer:fine)").matches ? `<div class="box"><h3>${T("See it in 3D")}</h3><p>${T("Turn it around and try every color, using your own copy of the game.")}</p><div class="row"><button class="main" id="to3">${T("Turn on 3D")}</button></div></div>` : "");
 }
+const copying = k => T("Copying the models into this browser: {n}%. You can close this window and keep browsing.", {n:Math.floor(k * 100)});
 let work = null;   // models being copied into the browser
 async function models() { return Promise.all([import(new URL("game/models.js" + (SITE.v || ""), document.baseURI)), fetch("plan.json" + (SITE.v || "")).then(r => r.json())]); }
-function show3(text, bad) { $("t3msg").textContent = text; $("t3msg").className = bad ? "bad" : ""; $("t3msg").hidden = !text; $("t3off").hidden = !prov; $("t3pick").textContent = prov ? "Choose the game file again" : "Choose game file"; }
-function open3() { show3(work || (prov ? "3D previews are on. The models are kept in this browser." : "")); $("three").showModal(); }
+function show3(text, bad) { $("t3msg").textContent = text; $("t3msg").className = bad ? "bad" : ""; $("t3msg").hidden = !text; $("t3off").hidden = !prov; $("t3pick").textContent = T(prov ? "Choose the game file again" : "Choose game file"); }
+function open3() { show3(work || (prov ? T("3D previews are on. The models are kept in this browser.") : "")); $("three").showModal(); }
 async function use3(file) {
   const [m, plan] = await models(); kept ??= await m.Kept.open(); if (!file && !kept.info?.done) return false;
   const game = await m.fromFile(file, plan); prov = m.provider(plan, game, kept); studio = null; if (page() !== "overview") refresh(); return true;
@@ -491,27 +503,28 @@ if (WEB) {
   $("three3").onclick = open3; $("t3pick").onclick = () => $("gamefile").click();
   $("three").addEventListener("click", e => { if (e.target === $("three") || e.target.closest("[data-shut]")) $("three").close(); });
   $("gamefile").onchange = async e => {
-    const file = e.target.files[0]; e.target.value = ""; if (!file) return; show3("Opening the game file…");
-    try { await use3(file); } catch (err) { show3(`That file couldn't be used (${err.message}). Choose FSD-WindowsNoEditor.pak, the largest file in the Paks folder.`, true); return; }
+    const file = e.target.files[0]; e.target.value = ""; if (!file) return; show3(T("Opening the game file…"));
+    try { await use3(file); } catch (err) { show3(EN ? `That file couldn't be used (${err.message}). Choose FSD-WindowsNoEditor.pak, the largest file in the Paks folder.` : T("That file couldn't be used. Choose FSD-WindowsNoEditor.pak, the largest file in the Paks folder."), true); return; }
     if (V) { const i = data.indexOf(V.x); $("three").close(); view(i, true); }
-    const tell = t => { work = t; show3(t || "3D previews are on. The models are kept in this browser."); };
-    if (!$("t3keep").checked || !kept.db) { show3("3D previews are on until you close this page."); return; }
-    try { navigator.storage?.persist?.(); tell("Copying the models into this browser: 0%. You can close this window and keep browsing."); await prov.keep(k => tell(`Copying the models into this browser: ${Math.floor(k * 100)}%. You can close this window and keep browsing.`)); try { localStorage.setItem("drg-3d", "1"); } catch {} tell(""); }
-    catch { work = null; show3("3D previews are on until you close this page. This browser didn't have room to keep the models.", true); }
+    const tell = t => { work = t; show3(t || T("3D previews are on. The models are kept in this browser.")); };
+    if (!$("t3keep").checked || !kept.db) { show3(T("3D previews are on until you close this page.")); return; }
+    try { navigator.storage?.persist?.(); tell(copying(0)); await prov.keep(k => tell(copying(k))); try { localStorage.setItem("drg-3d", "1"); } catch {} tell(""); }
+    catch { work = null; show3(`${T("3D previews are on until you close this page.")} ${T("This browser didn't have room to keep the models.")}`, true); }
   };
-  $("t3off").onclick = async () => { await kept?.clear(); prov = null; studio = null; try { localStorage.removeItem("drg-3d"); } catch {} if (page() !== "overview") refresh(); show3("3D previews are off, and the models were removed from this browser."); };
-  $("vlink").onclick = async () => { const b = $("vlink"); try { await navigator.clipboard.writeText(new URL(`item/${V.x.id}/`, document.baseURI).href); b.textContent = "Link copied"; } catch { b.textContent = "Copy it from the address bar"; } setTimeout(() => b.textContent = "Copy link", 2000); };
+  $("t3off").onclick = async () => { await kept?.clear(); prov = null; studio = null; try { localStorage.removeItem("drg-3d"); } catch {} if (page() !== "overview") refresh(); show3(T("3D previews are off, and the models were removed from this browser.")); };
+  $("vlink").onclick = async () => { const b = $("vlink"); try { await navigator.clipboard.writeText(new URL(`${PRE}item/${V.x.id}/`, document.baseURI).href); b.textContent = T("Link copied"); } catch { b.textContent = T("Copy it from the address bar"); } setTimeout(() => b.textContent = T("Copy link"), 2000); };
 }
 
 // ---- filter menus: only choices that would list something, with headings that can be chosen too
 let live = {cat:new Set(), way:new Set()}, menuFor = null;
-const choices = id => id === "cat" ? [...GROUPS.flatMap(([g, l], i) => [{v:"@" + g, n:g, i:groupIcon(i), k:"hd"}, ...l.map(c => ({v:c, n:c, i:ids.icons.type[c], k:"sub"}))]), ...ORDER.filter(c => groupOf(c) < 0).flatMap(c => [{v:c, n:c, i:ids.icons.type[c], k:"hd"}, ...(c === "Bosco" ? BOSCO.map((b, i) => ({v:"Bosco|" + b, n:b, i:ids.icons.bosco[i][1], k:"sub"})) : [])])]
+const choices = id => every_(id).map(o => ({...o, n:T(o.n)}));
+const every_ = id => id === "cat" ? [...GROUPS.flatMap(([g, l], i) => [{v:"@" + g, n:g, i:groupIcon(i), k:"hd"}, ...l.map(c => ({v:c, n:c, i:ids.icons.type[c], k:"sub"}))]), ...ORDER.filter(c => groupOf(c) < 0).flatMap(c => [{v:c, n:c, i:ids.icons.type[c], k:"hd"}, ...(c === "Bosco" ? BOSCO.map((b, i) => ({v:"Bosco|" + b, n:b, i:ids.icons.bosco[i][1], k:"sub"})) : [])])]
   : ids.ways.flatMap(([g, i, subs]) => [{v:g, n:g, i, k:"hd"}, ...subs.map(([s, j]) => ({v:`${g}|${s}`, n:s, i:j, k:"sub"}))]);
 function openMenu(id) {
   const b = $(id), m = $("menu"), a = b.getBoundingClientRect(), W = document.documentElement.clientWidth;
   const l = choices(id).filter(o => o.v === f[id] || live[id].has(o.v));
-  m.innerHTML = [{v:"", n:id === "cat" ? "All types" : "All unlock methods", k:"hd"}, ...l].map(o => `<button role="option" class="${o.k}" data-v="${esc(o.v)}" aria-selected="${o.v === f[id]}">${o.i == null ? "" : ic(o.i)}<span>${esc(o.n)}</span></button>`).join("");
-  m.setAttribute("aria-label", id === "cat" ? "Type" : "Unlock method");
+  m.innerHTML = [{v:"", n:T(id === "cat" ? "All types" : "All unlock methods"), k:"hd"}, ...l].map(o => `<button role="option" class="${o.k}" data-v="${esc(o.v)}" aria-selected="${o.v === f[id]}">${o.i == null ? "" : ic(o.i)}<span>${esc(o.n)}</span></button>`).join("");
+  m.setAttribute("aria-label", T(id === "cat" ? "Type" : "Unlock method"));
   menuFor = id; m.showPopover(); b.setAttribute("aria-expanded", "true");
   m.style.minWidth = a.width + "px"; m.style.maxWidth = W - 24 + "px";
   // Placed on the page, not on the screen, so it stays with its box while scrolling.
@@ -529,23 +542,23 @@ $("menu").addEventListener("keydown", e => {
   if (n == null) return; e.preventDefault(); l[Math.max(0, Math.min(l.length - 1, n))].focus();
 });
 
-function draw() { if (lost) say("There's no page at that address, so here's the closest one."); nav(); if (page() === "overview") overview(); else shell(); }
+function draw() { if (lost) say(T("There's no page at that address, so here's the closest one.")); nav(); if (page() === "overview") overview(); else shell(); }
 
 // ---- unlocks a save has that this version of the catalog doesn't: listed with a placeholder until the catalog catches up
 // fresh: [kind, owner, id, type] as readSave reports them, kept so a listing stays after another save is loaded
 const ONE = {Headwear:"headwear", Beards:"beard", Moustaches:"moustache", Sideburns:"sideburns", Eyebrows:"eyebrows", Armor:"armor", "Armor paint jobs":"armor paint job", "Hair colors":"hair color", "Skin colors":"skin color", Tattoos:"tattoo",
   "Weapon frameworks":"weapon framework", "Weapon paint jobs":"weapon paint job", "Traversal tool paint jobs":"traversal tool paint job", "Victory moves":"victory move", Drinks:"drink"};
-const kindOf = x => x.c === "Overclocks" ? `${ids.weapons[x.wp][0]} overclock` : x.c === "Pickaxe" ? x.w.length > 1 ? "pickaxe parts" : "pickaxe part" : x.c === "Bosco" ? `Bosco ${+x.w[0].g[1] === 1 ? "paint job" : "framework"}` : ONE[x.c] || x.c.toLowerCase();
+const kindOf = x => !EN ? x.wp != null ? `${T(x.t)} (${T(ids.weapons[x.wp][0])})` : T(x.c) : x.c === "Overclocks" ? `${ids.weapons[x.wp][0]} overclock` : x.c === "Pickaxe" ? x.w.length > 1 ? "pickaxe parts" : "pickaxe part" : x.c === "Bosco" ? `Bosco ${+x.w[0].g[1] === 1 ? "paint job" : "framework"}` : ONE[x.c] || x.c.toLowerCase();
 function catalog() {
   const known = new Set(ids.known.match(/.{8}/g)), byId = new Map(), names = new Map(), rows = [];
   fresh = fresh.filter(r => !known.has(r[2].slice(0, 8)));
   for (const r of fresh) { const k = (r[0] === "U" ? "S" : r[0]) + r[2]; (byId.get(k) || byId.set(k, []).get(k)).push(r); }
   for (const l of byId.values()) {
     const kind = l[0][0] === "U" ? "S" : l[0][0], id = l[0][2], slot = l.find(r => r[3])?.[3];
-    const [c, n] = kind === "V" ? slot ? [slot, `New ${ONE[slot] || "cosmetic"}`] : ["New items", "New cosmetic"] : {P:["Victory moves", "New victory move"], K:["Pickaxe", "New pickaxe part"], R:["Drinks", "New drink"], S:["New items", "New forge item"], G:[l.length > 1 ? "Weapon paint jobs" : "New items", "New weapon skin"], L:["New items", "New DLC pack"]}[kind];
+    const [c, n] = kind === "V" ? slot ? [slot, EN ? `New ${ONE[slot] || "cosmetic"}` : T("New unlock {n}", {n:""}).trim()] : ["New items", EN ? "New cosmetic" : T("New unlock {n}", {n:""}).trim()] : {P:["Victory moves", "New victory move"], K:["Pickaxe", "New pickaxe part"], R:["Drinks", "New drink"], S:["New items", "New forge item"], G:[l.length > 1 ? "Weapon paint jobs" : "New items", "New weapon skin"], L:["New items", "New DLC pack"]}[kind].map((t, i) => i && !EN ? T("New unlock {n}", {n:""}).trim() : t);
     const w = kind === "G" ? l.map(r => { const g = ids.guns[r[1]]; return {w:g == null ? "A" : ids.weapons[g][2], g:g == null ? "A" : `w${g}`, k:[r[1].slice(0, 8) + id]}; })
       : kind === "V" || kind === "P" ? [...new Set(l.map(r => r[1]))].map(o => ({w:o, g:o, k:[o + id]})) : [{w:"A", g:"A", k:[(kind === "L" ? "L" : "A") + id], ...(kind === "S" ? {u:"U" + id} : {})}];
-    const x = {c, n, i:ids.icons.new, s:[[NEWER, "", "", "ok", 0]], w, new:1, d:"A save loaded here has this unlock, but it isn't in the game files this tracker was built from (version 1.40). It most likely came with a newer update, or an update since removed it from the game. If it's new, its name and picture will show once the tracker is updated."};
+    const x = {c, n, i:ids.icons.new, s:[[NEWER, "", "", "ok", 0]], w, new:1, d:T("A save loaded here has this unlock, but it isn't in the game files this tracker was built from (version 1.40). It most likely came with a newer update, or an update since removed it from the game. If it's new, its name and picture will show once the tracker is updated.")};
     rows.push(x); (names.get(n) || names.set(n, []).get(n)).push(x);
   }
   for (const l of names.values()) if (l.length > 1) l.forEach((x, i) => x.n += ` ${i + 1}`);
@@ -560,12 +573,12 @@ async function open(file, quiet) {
   say(""); $("toast").hidden = true; $("oops").hidden = true;
   try {
     take(readSave(await file.arrayBuffer(), ids));
-    label = `Showing ${file.name}, loaded ${new Date().toLocaleDateString("en-US", {month:"long", day:"numeric", year:"numeric"})}`;
+    label = {f:file.name, t:Date.now()};
     save(); if ($("load").open) $("load").close(); draw();
     const n = tally(() => true), more = data.filter(x => x.new && x.w.some(has)).length;
-    say(`Save loaded: ${fmt(n[0])} of ${fmt(n[1])} unlocked.${more ? ` ${more === 1 ? "1 unlock is" : `${more} unlocks are`} newer than this tracker, so ${more === 1 ? "it's" : "they're"} listed with a placeholder picture.` : ""}`, true);
+    say(`${T("Save loaded: {a} of {b} unlocked.", {a:fmt(n[0]), b:fmt(n[1])})}${more ? !EN ? ` ${T("{n} unlocks are newer than this tracker, so they're listed with a placeholder picture.", {n:more})}` : ` ${more === 1 ? "1 unlock is" : `${more} unlocks are`} newer than this tracker, so ${more === 1 ? "it's" : "they're"} listed with a placeholder picture.` : ""}`, true);
   } catch (e) {
-    const t = `Couldn't read ${file.name}. ${e instanceof RangeError ? "The file looks damaged or incomplete." : e.message} Your progress here hasn't changed.`;
+    const t = `${T("Couldn't read {x}.", {x:file.name})} ${e instanceof RangeError || /ends unexpectedly/.test(e.message) && !EN ? T("The file looks damaged or incomplete.") : T(e.message)} ${T("Your progress here hasn't changed.")}`;
     if ($("load").open) { $("oops").textContent = t; $("oops").hidden = false; $("load").scrollTop = 0; } else say(t);
   }
 }
@@ -579,7 +592,7 @@ function take(keys) {   // what a save has, as this page's progress; returns how
 async function again(file) {
   const keys = readSave(await file.arrayBuffer(), ids), old = tally(() => true), more = take(keys), now = tally(() => true), d = now[0] - old[0];
   save(); if (more || page() === "overview") { const y = scrollY; draw(); scrollTo(0, y); } else if (!V) refresh();
-  if (d || now[2] !== old[2]) { say(""); toast(d > 0 ? `Save updated: ${fmt(d)} new unlock${d > 1 ? "s" : ""}` : "Save updated", null); $("undo").hidden = true; }
+  if (d || now[2] !== old[2]) { say(""); toast(d > 0 ? EN ? `Save updated: ${fmt(d)} new unlock${d > 1 ? "s" : ""}` : `${T("Save updated")}: +${fmt(d)}` : T("Save updated"), null); $("undo").hidden = true; }
 }
 
 // ---- website: keeps up with a save file that was dragged onto the page. Only Chromium browsers hand out a lasting reference to a dropped file.
@@ -594,11 +607,11 @@ async function remember(h) {
   catch { flag("drg-save", null); return false; }
 }
 function unwatch() { watch = null; flag("drg-save", null); $("resume")?.setAttribute("hidden", ""); }
-const told = (f, h) => { label = `Keeping up with ${h.name}, saved ${new Date(f.lastModified).toLocaleString("en-US", {month:"long", day:"numeric", hour:"numeric", minute:"2-digit"})}`; $("who").textContent = label; flag("drg-save-seen", `${f.lastModified}`); save(); };
+const told = (f, h) => { label = {f:h.name, t:f.lastModified, k:1}; $("who").textContent = about(label); flag("drg-save-seen", `${f.lastModified}`); save(); };
 async function follow(h) {
   const f = await h.getFile(); await open(f); if (!$("oops").hidden || $("msg").className !== "good") return;   // it wasn't a save
   watch = {h, seen:f.lastModified}; told(f, h); const text = $("msg").firstElementChild.textContent, ok = await remember(h);
-  say(`${text} This page now updates by itself each time the game saves. ${ok ? "It will find the file again on your next visit." : "Your browser doesn't let websites remember files in this folder, so drag it here again on your next visit."}`, true);
+  say(`${text} ${T("This page now updates by itself each time the game saves.")} ${T(ok ? "It will find the file again on your next visit." : "Your browser doesn't let websites remember files in this folder, so drag it here again on your next visit.")}`, true);
 }
 async function look() {
   const w = watch; if (!w || w.busy || document.hidden) return; w.busy = true;
@@ -616,6 +629,17 @@ if (WEB) {
   setInterval(look, 5000); addEventListener("focus", look); document.addEventListener("visibilitychange", look);
 }
 
+// ---- website: other languages. Every page has the same address in each, after the language's own folder.
+if (WEB && window.LANGS) {
+  const pref = v => flag("drg-lang", v), L = window.LANGS, swap = c => { const u = new URL(location.href), root = new URL(document.baseURI).pathname, rest = u.pathname.slice(root.length + PRE.length), dir = L.find(l => l[0] === c)[1]; pref(c); location.href = root + (dir ? dir + "/" : "") + rest + u.search; };
+  $("lang").innerHTML = L.map(l => `<option value="${l[0]}" lang="${l[0]}"${l[0] === CODE ? " selected" : ""}>${l[2]}</option>`).join(""); $("lang").onchange = e => swap(e.target.value);
+  // Offered once to visitors whose browser is set to another language; a language chosen here is remembered instead.
+  const match = t => { t = t.toLowerCase(); const z = {es:"es-419", pt:"pt-BR", sv:"sv-SE"}, a = t.split("-")[0]; return a === "zh" ? /tw|hk|mo|hant/.test(t) ? "zh-TW" : "zh-CN" : t === "es-es" ? "es-ES" : z[a] || a; }, had = pref();
+  const want = had || (navigator.languages || [navigator.language]).map(match).find(c => L.some(l => l[0] === c)), o = want && want !== CODE && L.find(l => l[0] === want);
+  if (o) { const b = $("offer"); b.lang = o[0]; b.dir = o[0] === "ar" ? "rtl" : "ltr"; b.firstElementChild.innerHTML = `<span>${esc(o[3])}</span><button class="yes">${esc(o[2])}</button><button class="shut" aria-label="${T("Close")}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>`; b.hidden = false; b.onclick = e => { const k = e.target.closest("button"); if (!k) return; if (k.className === "yes") swap(o[0]); else { pref(CODE); b.hidden = true; } }; }
+}
+
+document.body.dataset.drop = T("Drop your save file");
 let shot = null, sheets = null, sort = "type";
 const picture = async u => { const i = new Image(); i.src = u; await i.decode(); return i; };
 async function share(by) {
@@ -623,23 +647,23 @@ async function share(by) {
   const css = getComputedStyle(document.documentElement), I = ids.icons, mine = sort;
   if (!$("share").open) $("share").showModal();
   for (const b of $("shareby").children) b.setAttribute("aria-pressed", b.dataset.shot === sort);
-  $("sharemsg").textContent = "Drawing the picture…"; $("keep").hidden = $("copyimg").hidden = true;
+  $("sharemsg").textContent = T("Drawing the picture…"); $("keep").hidden = $("copyimg").hidden = true;
   try {
     sheets ??= Promise.all([picture("icons.webp"), picture("wear.webp")]).catch(e => { sheets = null; throw e; });
     const [icons, wear] = await sheets, S = {icons, wear, cols:ids.cols, wearCols:ids.wear[0], mono}, n = tally(() => true), way = v => tally((x, w) => inWay(x, w, v));
-    const d = {total:n, once:once(), title:"DEEP ROCK GALACTIC UNLOCKS", when:new Date().toLocaleDateString("en-US", {month:"long", day:"numeric", year:"numeric"})};
-    if (sort !== "way") Object.assign(d, {lanes:Object.entries(LETTER).map(([k, w]) => ({n:PAGES[k], c:css.getPropertyValue("--" + w).trim(), i:I.face[w], v:tally(() => true, w)})), types:ORDER.map(c => ({n:c, i:I.type[c], v:tally(x => x.c === c)})).filter(t => t.v[1])});
-    if (sort !== "type") d.ways = ids.ways.map(([g, i, subs]) => ({n:g, i, v:way(g), subs:subs.map(([s, j]) => ({n:s, i:j, v:way(`${g}|${s}`)})).filter(s => s.v[1])})).filter(w => w.v[1]);
+    const d = {total:n, once:once(), T, loc:LOC, title:EN ? "DEEP ROCK GALACTIC UNLOCKS" : T("Deep Rock Galactic unlocks").toLocaleUpperCase(LOC), when:day(Date.now())};
+    if (sort !== "way") Object.assign(d, {lanes:Object.entries(LETTER).map(([k, w]) => ({n:PAGES[k], c:css.getPropertyValue("--" + w).trim(), i:I.face[w], v:tally(() => true, w)})), types:ORDER.map(c => ({n:T(c), i:I.type[c], v:tally(x => x.c === c)})).filter(t => t.v[1])});
+    if (sort !== "type") d.ways = ids.ways.map(([g, i, subs]) => ({n:T(g), i, v:way(g), subs:subs.map(([s, j]) => ({n:T(s), i:j, v:way(`${g}|${s}`)})).filter(s => s.v[1])})).filter(w => w.v[1]);
     const blob = await drawShare(d, S);
     if (mine !== sort) return;   // the other picture was asked for meanwhile
     shot = blob;
     if ($("shot").src) URL.revokeObjectURL($("shot").src);
-    $("shot").src = URL.createObjectURL(shot); $("shot").alt = `Progress picture: ${fmt(n[0])} of ${fmt(n[1])} unlocked, with a bar for each ${{type:"dwarf and type", way:"unlock method", both:"dwarf, type and unlock method"}[sort]}.`;
+    $("shot").src = URL.createObjectURL(shot); $("shot").alt = !EN ? T("{a} of {b} unlocked", {a:fmt(n[0]), b:fmt(n[1])}) : `Progress picture: ${fmt(n[0])} of ${fmt(n[1])} unlocked, with a bar for each ${{type:"dwarf and type", way:"unlock method", both:"dwarf, type and unlock method"}[sort]}.`;
     $("copyimg").hidden = !(window.ClipboardItem && navigator.clipboard?.write);
-    $("sharemsg").textContent = matchMedia("(pointer:coarse)").matches ? "You can also hold the picture to save or copy it." : "You can also right-click the picture to save or copy it.";
+    $("sharemsg").textContent = matchMedia("(pointer:coarse)").matches ? T("You can also hold the picture to save or copy it.") : T("You can also right-click the picture to save or copy it.");
     // Hosted on claude.ai, saving goes through its download service; anywhere else, a normal download works.
     $("keep").hidden = !!window.claude?.use && !(await window.claude.use("downloads"));
-  } catch { $("sharemsg").textContent = "The picture couldn't be drawn. Close this and try again."; }
+  } catch { $("sharemsg").textContent = T("The picture couldn't be drawn. Close this and try again."); }
 }
 $("shareby").onclick = e => { const b = e.target.closest("button"); if (b) share(b.dataset.shot); };
 const shotName = () => `drg-unlocks${{type:"-by-type", way:"-by-method", both:""}[sort]}.png`;
@@ -648,10 +672,10 @@ $("keep").onclick = async () => {
     const d = window.claude?.use && await window.claude.use("downloads");
     if (d) await d.save({filename:shotName(), data:shot});
     else { const a = document.createElement("a"); a.href = $("shot").src; a.download = shotName(); a.click(); }
-    $("sharemsg").textContent = "Image saved.";
+    $("sharemsg").textContent = T("Image saved.");
   } catch { $("sharemsg").textContent = "The image wasn't saved. You can right-click the picture, or hold it on a phone, to save it."; }
 };
-$("copyimg").onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({"image/png":shot})]); $("sharemsg").textContent = "Image copied."; } catch { $("sharemsg").textContent = "This browser didn't allow copying. You can right-click the picture, or hold it on a phone, to copy it."; } };
+$("copyimg").onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({"image/png":shot})]); $("sharemsg").textContent = T("Image copied."); } catch { $("sharemsg").textContent = T("This browser didn't allow copying. You can right-click the picture, or hold it on a phone, to copy it."); } };
 
 function toast(text, undo) { $("undo").hidden = false; last = undo; $("toast").firstElementChild.textContent = text; $("toast").hidden = false; clearTimeout(timer); timer = setTimeout(() => $("toast").hidden = true, 6000); }
 
@@ -661,11 +685,11 @@ for (const d of [$("load"), $("share")]) d.addEventListener("click", e => { if (
 document.addEventListener("click", async e => {
   if (e.target.closest("[data-pick]")) $("file").click();
   const b = e.target.closest("[data-copy]"); if (!b) return;
-  try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = "Copied"; } catch { b.textContent = "Select the path to copy it"; }
-  setTimeout(() => b.textContent = "Copy folder path", 2000);
+  try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = T("Copied"); } catch { b.textContent = T("Select the path to copy it"); }
+  setTimeout(() => b.textContent = T("Copy folder path"), 2000);
 });
-$("empty").onclick = () => { if (WEB) unwatch(); const o = own, l = label; own = new Set(); label = "Starting empty. Tick items or load a save file."; save(); $("load").close(); draw(); toast("Cleared", () => { own = o; label = l; }); };
-$("undo").onclick = () => { last?.(); $("toast").hidden = true; save(); if (label !== $("who").textContent) draw(); else refresh(); };
+$("empty").onclick = () => { if (WEB) unwatch(); const o = own, l = label; own = new Set(); label = "Starting empty. Tick items or load a save file."; save(); $("load").close(); draw(); toast(T("Cleared"), () => { own = o; label = l; }); };
+$("undo").onclick = () => { last?.(); $("toast").hidden = true; save(); if (about(label) !== $("who").textContent) draw(); else refresh(); };
 addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drag"); });
 addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drag"); });
 addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("drag"); const f = e.dataTransfer.files[0], h = KEEPS && e.dataTransfer.items[0]?.getAsFileSystemHandle();
@@ -706,8 +730,9 @@ $("main").addEventListener("click", e => {
     }
     save(); refresh(); $("list").querySelector(key)?.focus({preventScroll:true});
     const names = [...new Set(all.map(a => a[0]))], who = new Set(all.map(a => a[1].w)), pack = src(x, w);
-    const what = all.length === 1 ? `${x.n}, ${forWhat(w).n}` : pack[0] === "Paid DLC" ? `${pack[1]}, all ${all.length} unlocks` : `${x.n}${names.length > 1 ? ` and ${names.length - 1} more` : ""}${who.size > 1 ? who.size === 4 ? ", all dwarves" : `, ${[...who].map(k => DW[k]).join(" and ")}` : ""}`;
-    toast(`${what}: ${to}`, () => { own = old; });
+    const st = EN ? to : T({missing:"Missing", unforged:"Unforged", forged:"Forged", unlocked:"Unlocked"}[to]);
+    const what = !EN && all.length > 1 ? names.length > 1 ? T("{x} and {n} more", {x:x.n, n:names.length - 1}) : who.size === 4 ? `${x.n}, ${T("All dwarves")}` : x.n : all.length === 1 ? `${x.n}, ${forWhat(w).n}` : pack[0] === "Paid DLC" ? `${pack[1]}, all ${all.length} unlocks` : `${x.n}${names.length > 1 ? ` and ${names.length - 1} more` : ""}${who.size > 1 ? who.size === 4 ? ", all dwarves" : `, ${[...who].map(k => DW[k]).join(" and ")}` : ""}`;
+    toast(`${what}: ${st}`, () => { own = old; });
   }
 });
 $("main").addEventListener("input", e => { const k = e.target.id; if (k === "q") f[k] = e.target.value; else if (k === "extra") f.extra = e.target.checked; else return; list(); });
@@ -727,7 +752,9 @@ async function start(state) {
   try {
     const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); };
     const v = SITE.v || "", [d, i, s] = await Promise.all([get("data.json" + v), get("ids.json" + v), WEB ? [] : get("start.json")]);
-    base = d; ids = i; const I = i.icons;
+    base = d; ids = i; const I = i.icons, dot = (1.5).toLocaleString(LOC)[1];
+    // The game's own names, descriptions and effects in this language; what the game leaves in English stays in English.
+    if (!EN) for (const x of d) { const q = LANG.items[x.id] || {}; x.en = x.n; x.n = q.n || x.n; if (q.d) x.d = q.d; if (q.e) x.e = x.e.map((e, i) => [q.e[i] || e[0], e[1]]); if (dot !== ".") x.q = x.q?.map(v => [v[0], v[1], v[2].replace(/(\d)\.(\d)/, `$1${dot}$2`), v[3]]); }
     I.type["New items"] = I.new; mono = new Set([...i.gray, I.new, ...I.bosco.map(b => b[1])]);
     for (const x of d) for (const w of x.w) if (w.t) (linked.get(w.t) || linked.set(w.t, []).get(w.t)).push([x, w]);
     document.documentElement.style.setProperty("--sheet", `${i.cols * 100}% ${i.rows * 100}%`);
@@ -747,7 +774,7 @@ async function start(state) {
       const item = route(location.href, true); draw(); if (on) await use3(null).catch(() => {}); if (item !== null) view(item, true); if (KEEPS && flag("drg-save")) resume().catch(() => {});
     } else draw();
     SITE.hook?.({data, ids, looks});
-  } catch (e) { $("who").textContent = "The catalog didn't load."; $("main").innerHTML = "<p>The catalog didn't load. Reload the page to try again.</p>"; }
+  } catch (e) { $("who").textContent = ""; $("main").innerHTML = `<p>${T("The catalog didn't load. Reload the page to try again.")}</p>`; }
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
 }
