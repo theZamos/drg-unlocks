@@ -14,47 +14,53 @@ const data = json("data.json"), ids = json("ids.json"), page = read("page.html")
 const slug = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’".]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");   // same as in app.js
 
 const PAGES = {driller:["Driller", "D"], engineer:["Engineer", "E"], gunner:["Gunner", "G"], scout:["Scout", "S"], "shared-gear":["Shared gear", "A"], all:["All items", ""]};
-const a = (dir, text, more = "") => `<a href="${esc(PRE + dir || "./")}"${more}>${esc(text)}</a>`;
+const a = (dir, text, more = "") => `<a href="${esc(dir || "./")}"${more}>${esc(text)}</a>`;
 
-// ---- languages: English at the site's root, each other language in its own folder with the same addresses
-let L = LANGS[0], EN = true, PRE = "", T = t => t;   // the language being built
-const speak = l => { L = l; EN = l.code === "en"; PRE = EN ? "" : l.dir + "/"; T = (t, v) => { const x = l.ui[t] ?? t ?? ""; return v ? x.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m) : x; }; };
+// ---- languages: every page is written in English and shown in the visitor's language. Each other language has a front page of its own, such as /de/, for search engines.
+let L = LANGS[0], EN = true, T = t => t;   // the language being built
+const speak = l => { L = l; EN = l.code === "en"; T = (t, v) => { const x = l.ui[t] ?? t ?? ""; return v ? x.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m) : x; }; };
 // {{text}} in page.html is translated; {{NAME|text}} has its English text after the bar, and {{text|x=value}} a value to fill in.
 const fill = h => h.replace(/\{\{([^]+?)\}\}/g, (m, t) => { const [k, d = ""] = t.split("|"); return d.startsWith("x=") ? T(k, {x:d.slice(2)}) : L.ui[k] ?? (d || k); });
 // The pop-ups and the footer are the same on every page, so they come with the language file instead of being repeated in each one.
 const CUT = page.indexOf("<footer>"), SHELL = page.slice(0, CUT), REST = page.slice(CUT), langFile = {}; fs.mkdirSync(path.join(OUT, "l"), {recursive:true});
 for (const l of LANGS) { speak(l); const q = t => JSON.stringify(t).replace(/</g, "\\u003c"), {code, dir, loc, ui, items} = l;
-  langFile[code] = `${EN ? "" : `window.LANG=${q({code, dir, loc, ui, items})};\n`}window.LANGS=${q(LANGS.map(o => [o.code, o.dir, o.name, o.ui.OFFER]))};\nif(window.LOST)document.querySelector("header.top").outerHTML=${q(fill(SHELL.slice(0, SHELL.indexOf("</header>") + 9)))};\ndocument.querySelector("main").insertAdjacentHTML("afterend",${q(fill(REST))});\n`; }
+  langFile[code] = `${EN ? "" : `window.LANG=${q({code, dir, loc, ui, items})};\n`}window.LANGS=${q(LANGS.map(o => [o.code, o.dir, o.name, o.ui.OFFER]))};\n{const r=document.documentElement,w=document.querySelector("main .wait");if(r.classList.contains("swap")){document.querySelector("header.top").outerHTML=${q(fill(SHELL.slice(0, SHELL.indexOf("</header>") + 9)))};if(w)w.textContent=${q(T("Loading the catalog…"))};r.classList.remove("swap")}}\ndocument.querySelector("main").insertAdjacentHTML("afterend",${q(fill(REST))});\n`; }
 const v = "?" + crypto.createHash("sha1").update([...["app.js", "style.css", "viewer.js", "scene.js", "save.js", "share.js", "data.json", "ids.json", "plan.json", ...fs.readdirSync(path.join(SRC, "game")).map(f => "game/" + f)].map(read), ...Object.values(langFile)].join("")).digest("hex").slice(0, 8);
 for (const c in langFile) fs.writeFileSync(path.join(OUT, `l/${c}.js`), langFile[c]);
 
+// Runs first on every page and picks the language: the address's own (/de/, which then lasts until the tab is closed), else the one chosen in the menu, else the browser's.
+const PICK = `{const L=${JSON.stringify(LANGS.map(l => [l.code, l.dir, l.tag]))},r=document.documentElement,by=(i,x)=>L.find(l=>l[i]===x),get=s=>{try{return by(0,window[s].getItem("drg-lang"))}catch{}};
+const match=t=>{t=t.toLowerCase();const z={es:"es-419",pt:"pt-BR",sv:"sv-SE"},a=t.split("-")[0];return by(0,a==="zh"?/tw|hk|mo|hant/.test(t)?"zh-TW":"zh-CN":t==="es-es"?"es-ES":z[a]||a)};
+const had=get("localStorage"),own=had||(navigator.languages||[navigator.language]).map(match).find(Boolean)||L[0],d=location.pathname.slice(${ROOT.length}).split("/")[0],at=d&&by(1,d),l=at||get("sessionStorage")||own;
+if(at)try{sessionStorage.setItem("drg-lang",l[0])}catch{}SITE.lang=l[0];SITE.own=own[0];if(r.lang!==l[2]){r.lang=l[2];r.classList.add("swap")}if(l[0]==="ar")r.dir="rtl";else r.removeAttribute("dir")}`;
+
 // One real page per address, so links, bookmarks and link previews work without a server.
-function write(dir, title, text, {image = "og.png", body = "", lost = false, big = true, same = ""} = {}) {   // same: the page this one repeats
-  const depth = (PRE + dir).split("/").filter(Boolean).length, base = lost ? ROOT : "../".repeat(depth) || "./", url = SITE + PRE + dir, full = title ? `${title} | Deep Rock Galactic Unlock Tracker` : `${NAME} | ${EN ? "Deep Rock Galactic overclocks and cosmetics" : T("Deep Rock Galactic unlocks")}`;
+function write(page, title, text, {image = "og.png", body = "", lost = false, big = true, same = ""} = {}) {   // same: the page this one repeats
+  const dir = page || (EN ? "" : L.dir + "/"), depth = dir.split("/").filter(Boolean).length, base = lost ? ROOT : "../".repeat(depth) || "./", url = SITE + dir, full = title ? `${title} | Deep Rock Galactic Unlock Tracker` : `${NAME} | ${EN ? "Deep Rock Galactic overclocks and cosmetics" : T("Deep Rock Galactic unlocks")}`;
   if (!lost && !same) urls.push(url);
   const html = `<!DOCTYPE html>
 <html lang="${L.tag}"${L.code === "ar" ? ' dir="rtl"' : ""}>
 <head>
 <meta charset="utf-8">
-<base href="${base}"><script>{const b=document.querySelector("base");b.href=b.href}window.SITE={web:true,v:"${v}"};document.documentElement.className="js"</script>
+<base href="${base}"><script>{const b=document.querySelector("base");b.href=b.href}window.SITE={web:true,v:"${v}"};document.documentElement.className="js";${PICK}</script>
 <title>${esc(full)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${esc(text)}">
-${lost ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(same ? SITE + PRE + same : url)}">${same ? "" : LANGS.map(l => `<link rel="alternate" hreflang="${l.tag}" href="${esc(SITE + (l.dir && l.dir + "/") + dir)}">`).join("") + `<link rel="alternate" hreflang="x-default" href="${esc(SITE + dir)}">`}
+${lost ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(same ? SITE + same : url)}">${page ? "" : LANGS.map(l => `<link rel="alternate" hreflang="${l.tag}" href="${esc(SITE + (l.dir && l.dir + "/"))}">`).join("") + `<link rel="alternate" hreflang="x-default" href="${SITE}">`}
 <meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(title || NAME)}"><meta property="og:description" content="${esc(text)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(SITE + image)}"><meta name="twitter:card" content="${big ? "summary_large_image" : "summary"}">`}
 <meta name="theme-color" content="#ff9c00"><meta name="darkreader-lock">
 <link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css${v}">
-<style>.js .plain,html:not(.js) :is(.wait,.who,.side3){display:none}main .plain a{color:var(--O)}</style>
+<style>.js .plain,html:not(.js) :is(.wait,.who,.side3){display:none}main .plain a{color:var(--O)}.swap :is(header.top,main){visibility:hidden}</style>
 </head>
 <body>
 ${fill(SHELL).replace('id="nav"></div>', `id="nav">${Object.entries(PAGES).map(([d, [n]]) => a(d + "/", T(n), ' class="plain"')).join("")}</div>`)
   .replace(`<p>${T("Loading the catalog…")}</p></main>`, `<p class="wait">${T("Loading the catalog…")}</p><div class="plain">${body}</div></main><noscript><p class="wrap">${T("This page needs JavaScript to track your progress.")}</p></noscript>`)}
-${lost ? `<script>{const d=${JSON.stringify(Object.fromEntries(LANGS.map(l => [l.dir, [l.code, l.tag]])))}, l=d[location.pathname.slice(${ROOT.length}).split("/")[0]]||d[""];window.LOST=1;document.documentElement.lang=l[1];if(l[0]==="ar")document.documentElement.dir="rtl";document.write('<script src="l/'+l[0]+'.js${v}"></'+'script>')}</script>` : `<script src="l/${L.code}.js${v}"></script>`}
+<script>document.write('<script src="l/'+SITE.lang+'.js${v}"></'+'script>')</script>
 ${["save", "share", "viewer", "scene", "app"].map(f => `<script src="${f}.js${v}"></script>`).join("\n")}
 ${COUNTER}</body>
 </html>
 `;
-  const f = lost ? path.join(OUT, "404.html") : path.join(OUT, PRE + dir, "index.html"); fs.mkdirSync(path.dirname(f), {recursive:true}); fs.writeFileSync(f, html);
+  const f = lost ? path.join(OUT, "404.html") : path.join(OUT, dir, "index.html"); fs.mkdirSync(path.dirname(f), {recursive:true}); fs.writeFileSync(f, html);
 }
 
 const ORDER = [...new Set(data.map(x => x.c))], EQUIP = ["Overclocks", "Weapon frameworks", "Weapon paint jobs", "Traversal tool paint jobs"], OTHER = ["Pickaxe", "Bosco", "Drinks"];
@@ -81,10 +87,12 @@ const ways = () => ids.ways.map(([g,, subs]) => a(wayDir(g), g) + (subs.length ?
 const kinds = (dir, who) => ORDER.filter(c => data.some(x => x.c === c && (!who || x.w.some(w => w.w === who))));
 const index = (dir, who) => { const l = kinds(dir, who), n = c => !EN ? T(c) : DWARF[who] ? `${DWARF[who]} ${low(c)}` : full(c), t = c => a(`${dir}/${slug(c)}/`, n(c)), g = [["Equipment", l.filter(c => EQUIP.includes(c))], ["Cosmetics", l.filter(c => inCat({c}, "Cosmetics"))]];
   return list([...g.filter(([, m]) => m.length).map(([c, m]) => t(c) + list(m.map(t))), ...l.filter(c => OTHER.includes(c)).map(c => t(c) + (c === "Bosco" ? list(BOSCO.map(t)) : ""))]); };
-for (const l of LANGS) {
+let INTRO;
+for (const l of [...LANGS.slice(1), LANGS[0]]) {   // English last: the pages below are written in it
 speak(l);
-const INTRO = T("Load your Deep Rock Galactic save to see every overclock, cosmetic, pickaxe part and drink you have and what's left, by dwarf, type or unlock method.");
-write("", "", INTRO, {body:`<h2 class="head">${T("Deep Rock Galactic unlocks")}</h2><p>${esc(INTRO)}${EN ? " Your save is read in your browser and isn't uploaded." : ""}</p><h3>${T("By dwarf")}</h3>${list(Object.entries(PAGES).map(([d, [n]]) => a(d + "/", T(n))))}<h3>${T("By type")}</h3>${index("all", "")}<h3>${a("unlocks/", T("By unlock method"))}</h3>${list(ways())}`});
+INTRO = T("Load your Deep Rock Galactic save to see every overclock, cosmetic, pickaxe part and drink you have and what's left, by dwarf, type or unlock method.");
+write("", "", INTRO, {body:`<h2 class="head">${T("Deep Rock Galactic unlocks")}</h2><p>${esc(INTRO)}${EN ? " Your save is read in your browser and isn't uploaded." : ""}</p><h3>${T("By dwarf")}</h3>${list(Object.entries(PAGES).map(([d, [n]]) => a(d + "/", T(n))))}<h3>${T("By type")}</h3>${index("all", "")}<h3>${a("unlocks/", T("By unlock method"))}</h3>${list(ways())}<h3>${T("Language")}</h3>${list(LANGS.map(o => a(o.dir && o.dir + "/", o.name)))}`});
+}
 for (const [dir, [name, who]] of Object.entries(PAGES)) {
   const mine = data.filter(x => !who || x.w.some(w => w.w === who)), EACH = x => T("{x} in Deep Rock Galactic, and how to unlock each one.", {x}), text = !EN ? EACH(T(name)) : `${dir === "all" ? "Every Deep Rock Galactic unlock" : dir === "shared-gear" ? "Pickaxe parts, drinks and Bosco unlocks in Deep Rock Galactic" : `Every ${name} unlock in Deep Rock Galactic`}, and how to get each one.`, own = !!DWARF[who], title = !EN ? T(name) : own ? `${name} unlocks` : name;
   write(dir + "/", title, text, {body:`<h2 class="head">${title}</h2><p>${text}</p>${index(dir, who)}`});
@@ -107,10 +115,7 @@ for (const x of data) {
   write(`item/${x.id}/`, `${name}, ${kind}`, text, {image:x.v ? `s/${x.v[0][3]}.webp` : "og.png", big:!x.v, body:`<h2 class="head">${esc(name)}</h2><p>${esc(!EN ? kind : up(oc ? `${x.t.toLowerCase()} ${what}` : kind))}${!oc && fits.length ? ` (${esc(comma(fits))})` : ""}.</p>${x.v ? `<img src="s/${x.v[0][3]}.webp" alt="${esc(`${name}, ${kind}`)}" loading="lazy">` : ""}${x.d ? `<p>${esc(own.d || x.d)}</p>` : ""}
 <h3>${T(gone(x) ? "How it was obtained" : "How to unlock")}</h3>${gone(x) ? `<p>${esc(stop(T(x.u[0])))}${x.u[1] ? ` ${esc(stop(T("Source: {x}", {x:T(x.u[1])})))}` : ""}</p>` : list([...by].map(([m, l]) => esc((by.size > 1 && l.some(Boolean) ? `${comma(uniq(l))}: ` : "") + m)))}${x.e ? `<h3>${T("Effects")}</h3>${list(x.e.map((e, i) => esc(own.e?.[i] || e[0])))}` : ""}${x.q ? `<h3>${T("Stat changes")}</h3>${list(x.q.map(q => esc(`${T(q[0])}: ${q[2]}`)))}` : ""}
 <h3>${T("See also")}</h3>${list([a(`all/${slug(x.c)}/`, EN ? `All ${low(full(x.c))}` : T(x.c)), ...who.map(n => a(`${n.toLowerCase()}/${slug(x.c)}/`, EN ? `${n} ${x.c.toLowerCase()}` : `${T(n)}: ${T(x.c)}`)), ...uniq([...x.s, ...(x.a ? [x.a] : [])].map(m => a(wayDir(m[0], m[1]), wayName(m[0], m[1]))))])}`});
-}
-}
-speak(LANGS[0]);
-write("404/", "Page not found", "There's no page at this address.", {lost:true});
+}write("404/", "Page not found", "There's no page at this address.", {lost:true});
 fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${esc(u)}</loc></url>`).join("\n")}\n</urlset>\n`);
 fs.writeFileSync(path.join(OUT, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`); fs.writeFileSync(path.join(OUT, ".nojekyll"), "");
 console.log(`${urls.length} addresses for search engines in ${LANGS.length} languages, built for ${SITE}`);

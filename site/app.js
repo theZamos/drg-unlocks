@@ -34,7 +34,9 @@ const pct = ([h, t]) => t ? h / t * 100 : 0;
 
 // ---- addresses. On claude.ai the pages are #names. The website (WEB) has a real address for every page, type, unlock method and item.
 const SITE = window.SITE || {}, WEB = !!SITE.web, DIR = {overview:"", driller:"driller", engineer:"engineer", gunner:"gunner", scout:"scout", shared:"shared-gear", everything:"all"};
-const PRE = WEB && !EN ? LANG.dir + "/" : "";   // each language has its own copy of every address
+// Every language uses the same addresses and shows them in the visitor's own; only the front page also has one for each language, such as /de/.
+const inLang = p => (window.LANGS || []).some(l => l[1] && l[1] === p[0]), HOME = WEB && !EN && inLang([new URL(location.href).pathname.slice(new URL(document.baseURI).pathname.length).split("/")[0]]) ? LANG.dir + "/" : "";
+document.documentElement.classList.remove("swap");
 let spot = "overview", lost = false, hold = false;   // hold: an item is about to open, so its address stays
 const page = () => { if (WEB) return spot; const h = location.hash.slice(1); return PAGES[h] ? h : "overview"; };
 const slug = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’".]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -46,12 +48,12 @@ function link(k, cat = "", way = "", o = {}) {
   const own = k === "everything" && !cat && (way || o.by === "way"), p = own ? `unlocks/${way ? waySlug(way) + "/" : ""}` : `${DIR[k] ? DIR[k] + "/" : ""}${cat ? catSlug(cat) + "/" : ""}`, q = new URLSearchParams();
   if (way && !own) q.set("unlock", waySlug(way).replace("/", ".")); if (o.by === "way" && !own) q.set("sort", "unlock"); if (o.by === "type" && own) q.set("sort", "type");
   if (o.show && o.show !== "missing") q.set("show", o.show); if (o.q) q.set("q", o.q); if (o.extra) q.set("dlc", "1");
-  return (PRE + p || "./") + (`${q}` ? "?" + q : "");
+  return (p || HOME || "./") + (`${q}` ? "?" + q : "");
 }
 const here = () => link(page(), f.cat, f.way, f);
 // Reads an address into the page's state. fresh: opened directly, so anything it doesn't mention goes back to normal.
 function route(url, fresh) {
-  const root = new URL(document.baseURI), u = new URL(url, root), p = decodeURIComponent(u.pathname.slice(root.pathname.length)).split("/").filter(x => x && x !== "index.html"), q = u.searchParams; let item = null; if (PRE && p[0] === LANG.dir) p.shift();
+  const root = new URL(document.baseURI), u = new URL(url, root), p = decodeURIComponent(u.pathname.slice(root.pathname.length)).split("/").filter(x => x && x !== "index.html"), q = u.searchParams; let item = null; if (WEB && inLang(p)) { p.shift(); if (p.length && url === location.href) try { history.replaceState(null, "", root.pathname + p.join("/") + "/" + u.search); } catch {} }
   lost = hold = false; f.cat = f.way = f.q = "";
   if (p[0] === "item" && p[1]) { item = data.findIndex(x => x.id === p[1]); if (item < 0) { item = null; lost = true; } spot = "everything"; f.cat = item === null ? "" : data[item].c; f.by = "type"; hold = item !== null; return item; }
   if (p[0] === "unlocks") { spot = "everything"; f.by = "way"; f.way = p[1] ? waysAll().find(w => waySlug(w) === p.slice(1).join("/")) || "" : ""; lost = !!p[1] && !f.way; }
@@ -325,7 +327,7 @@ const every = (c, test) => data.filter(x => x.c === c && !x.new).flatMap(x => x.
 async function view(i, fromUrl) {
   hold = false;
   const x = data[i], all = (scoped().find(r => r.i === i) || {w:x.w}).w, ws = all.filter(w => model(x, w)), is3 = solid(x);
-  if (WEB && !fromUrl) history.pushState({in:1}, "", `${PRE}item/${x.id}/`);
+  if (WEB && !fromUrl) history.pushState({in:1}, "", `item/${x.id}/`);
   // weapons and Bosco face left, turned toward the viewer, like in the game's loadout screen
   yaw = x.c === "Bosco" ? 35 : GUNS.includes(x.c) ? 40 : 0; zoom = 1; scn = null; V = {x, ws, at:0, sel:{}, want:{}};
   $("vname").textContent = x.n; $("vsub").textContent = T(x.c); $("vopt").innerHTML = ""; $("vmsg").textContent = is3 ? T("Loading the model…") : "";
@@ -512,7 +514,7 @@ if (WEB) {
     catch { work = null; show3(`${T("3D previews are on until you close this page.")} ${T("This browser didn't have room to keep the models.")}`, true); }
   };
   $("t3off").onclick = async () => { await kept?.clear(); prov = null; studio = null; try { localStorage.removeItem("drg-3d"); } catch {} if (page() !== "overview") refresh(); show3(T("3D previews are off, and the models were removed from this browser.")); };
-  $("vlink").onclick = async () => { const b = $("vlink"); try { await navigator.clipboard.writeText(new URL(`${PRE}item/${V.x.id}/`, document.baseURI).href); b.textContent = T("Link copied"); } catch { b.textContent = T("Copy it from the address bar"); } setTimeout(() => b.textContent = T("Copy link"), 2000); };
+  $("vlink").onclick = async () => { const b = $("vlink"); try { await navigator.clipboard.writeText(new URL(`item/${V.x.id}/`, document.baseURI).href); b.textContent = T("Link copied"); } catch { b.textContent = T("Copy it from the address bar"); } setTimeout(() => b.textContent = T("Copy link"), 2000); };
 }
 
 // ---- filter menus: only choices that would list something, with headings that can be chosen too
@@ -629,14 +631,18 @@ if (WEB) {
   setInterval(look, 5000); addEventListener("focus", look); document.addEventListener("visibilitychange", look);
 }
 
-// ---- website: other languages. Every page has the same address in each, after the language's own folder.
+// ---- website: the language menu. The page's first script picks the language: the front page's own, else the one chosen here, else the browser's.
 if (WEB && window.LANGS) {
-  const pref = v => flag("drg-lang", v), L = window.LANGS, swap = c => { const u = new URL(location.href), root = new URL(document.baseURI).pathname, rest = u.pathname.slice(root.length + PRE.length), dir = L.find(l => l[0] === c)[1]; pref(c); location.href = root + (dir ? dir + "/" : "") + rest + u.search; };
+  const pref = v => flag("drg-lang", v), L = window.LANGS, swap = c => {
+    const u = new URL(location.href), root = new URL(document.baseURI).pathname, p = u.pathname.slice(root.length).split("/"), dir = L.find(l => l[0] === c)[1]; if (inLang(p)) p.shift();
+    pref(c); try { sessionStorage.removeItem("drg-lang"); } catch {}
+    const to = pref() === c ? root + p.join("/") + u.search : root + (dir && dir + "/");   // a browser that remembers nothing gets the language's front page
+    if (to === u.pathname + u.search) location.reload(); else location.href = to;
+  };
   $("lang").innerHTML = L.map(l => `<option value="${l[0]}" lang="${l[0]}"${l[0] === CODE ? " selected" : ""}>${l[2]}</option>`).join(""); $("lang").onchange = e => swap(e.target.value);
-  // Offered once to visitors whose browser is set to another language; a language chosen here is remembered instead.
-  const match = t => { t = t.toLowerCase(); const z = {es:"es-419", pt:"pt-BR", sv:"sv-SE"}, a = t.split("-")[0]; return a === "zh" ? /tw|hk|mo|hant/.test(t) ? "zh-TW" : "zh-CN" : t === "es-es" ? "es-ES" : z[a] || a; }, had = pref();
-  const want = had || (navigator.languages || [navigator.language]).map(match).find(c => L.some(l => l[0] === c)), o = want && want !== CODE && L.find(l => l[0] === want);
-  if (o) { const b = $("offer"); b.lang = o[0]; b.dir = o[0] === "ar" ? "rtl" : "ltr"; b.firstElementChild.innerHTML = `<span>${esc(o[3])}</span><button class="yes">${esc(o[2])}</button><button class="shut" aria-label="${T("Close")}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>`; b.hidden = false; b.onclick = e => { const k = e.target.closest("button"); if (!k) return; if (k.className === "yes") swap(o[0]); else { pref(CODE); b.hidden = true; } }; }
+  // Someone who opened another language's front page is offered their own.
+  const want = SITE.own, o = want && want !== CODE && L.find(l => l[0] === want);
+  if (o) { const b = $("offer"); b.lang = o[0]; b.dir = o[0] === "ar" ? "rtl" : "ltr"; b.firstElementChild.innerHTML = `<span>${esc(o[3])}</span><button class="yes">${esc(o[2])}</button><button class="shut" aria-label="${T("Close")}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>`; b.hidden = false; b.onclick = e => { const k = e.target.closest("button"); if (!k) return; if (k.className === "yes") swap(o[0]); else { pref(CODE); try { sessionStorage.removeItem("drg-lang"); } catch {} b.hidden = true; } }; }
 }
 
 document.body.dataset.drop = T("Drop your save file");
