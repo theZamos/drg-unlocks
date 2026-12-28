@@ -101,14 +101,18 @@ function nav() {
   $("who").textContent = about(label);
 }
 
+let wide = new Set();   // dwarves whose section is opened up on the overview
 function overview() {
   stay();
   const all = tally(() => true), un = once();
+  const ring = n => `--v:${n[1] ? pct(n) : 100}%;--u:${pct([n[0] + n[2], n[1]])}%`;
+  // Folded, a section is one row of hexagons with only their icons; what they stand for is in the tooltip.
+  const strip = (k, l) => `<div class="strip" style="--m:${Math.max(15, l.length)}">${l.map(([c, n]) => { const t = `${T(c)}: ${score(n).replace(/<[^>]+>/g, "")}${n[2] ? `, ${unf(n[2])}` : ""}`; return `<a href="${link(k, c)}" data-cat="${esc(c)}" title="${esc(t)}" aria-label="${esc(t)}"><div class="ring" style="${ring(n)}">${ic(ids.icons.type[c])}</div></a>`; }).join("")}</div>`;
   const block = (k, who) => {
-    const rings = l => `<div class="rings">${l.map(([c, n]) => `<a href="${link(k, c)}" data-cat="${esc(c)}"><div class="ring num" style="--v:${n[1] ? pct(n) : 100}%;--u:${pct([n[0] + n[2], n[1]])}%"><b>${n[1] ? `${n[0]}<small>${EN ? "of" : "/"} ${n[1]}</small>${plus(n)}` : score(n)}</b></div><span>${ic(ids.icons.type[c])}${esc(T(c))}</span></a>`).join("")}</div>`;
-    const tot = tally(() => true, who), cats = ORDER.map(c => [c, tally(x => x.c === c, who)]).filter(c => any(c[1]));
-    return `<section class="dw" style="--c:var(--${who})"><a class="lane" href="${link(k)}" data-all><span class="hx">${ic(ids.icons.face[who])}</span><h2>${PAGES[k]}<span class="num">${score(tot)}${tot[2] ? `, ${unf(tot[2])}` : ""}</span></h2><b>${Math.floor(pct(tot))}%</b>${bar(tot)}</a>
-    ${GROUPS.map(([g, l], gi) => { const in_ = cats.filter(c => l.includes(c[0])); if (!in_.length) return ""; const n = tally(x => l.includes(x.c), who); return `<h3><a href="${link(k, "@" + g)}" data-cat="@${g}">${ic(gi ? ids.icons.group.Cosmetics : ids.icons.group[who])}${T(g)}</a><span class="num">${score(n)}${forge(n[2])}</span></h3>${rings(in_)}`; }).join("")}${cats.some(c => groupOf(c[0]) < 0) ? rings(cats.filter(c => groupOf(c[0]) < 0)) : ""}</section>`;
+    const rings = l => `<div class="rings">${l.map(([c, n]) => `<a href="${link(k, c)}" data-cat="${esc(c)}"><div class="ring num" style="${ring(n)}"><b>${n[1] ? `${n[0]}<small>${EN ? "of" : "/"} ${n[1]}</small>${plus(n)}` : score(n)}</b></div><span>${ic(ids.icons.type[c])}${esc(T(c))}</span></a>`).join("")}</div>`;
+    const tot = tally(() => true, who), cats = ORDER.map(c => [c, tally(x => x.c === c, who)]).filter(c => any(c[1])), open = wide.has(who);
+    return `<section class="dw" style="--c:var(--${who})"><div class="fold"><a class="lane" href="${link(k)}" data-all><span class="hx">${ic(ids.icons.face[who])}</span><h2>${PAGES[k]}<span class="num">${score(tot)}${tot[2] ? `, ${unf(tot[2])}` : ""}</span></h2><b>${Math.floor(pct(tot))}%</b>${bar(tot)}</a><button data-fold="${who}" aria-expanded="${open}" aria-controls="full${who}" aria-label="${PAGES[k]}"></button></div>
+    ${strip(k, cats)}<div class="full" id="full${who}"${open ? "" : " hidden"}>${GROUPS.map(([g, l], gi) => { const in_ = cats.filter(c => l.includes(c[0])); if (!in_.length) return ""; const n = tally(x => l.includes(x.c), who); return `<h3><a href="${link(k, "@" + g)}" data-cat="@${g}">${ic(gi ? ids.icons.group.Cosmetics : ids.icons.group[who])}${T(g)}</a><span class="num">${score(n)}${forge(n[2])}</span></h3>${rings(in_)}`; }).join("")}${cats.some(c => groupOf(c[0]) < 0) ? rings(cats.filter(c => groupOf(c[0]) < 0)) : ""}</div></section>`;
   };
   const line = (v, n, i, top) => { const c = tally((x, w) => inWay(x, w, v)); return !any(c) ? "" : `<a href="${link("everything", "", v)}" data-way="${esc(v)}"${top ? ' class="top"' : ""}>${ic(i)}<span>${esc(T(n))}</span><span class="num">${score(c)}</span>${c[1] ? bar(c) : ""}</a>`; };
   $("main").innerHTML = `<section class="dw hero" style="--c:var(--O)"><h2>${T("{n} items to go", {n:fmt(all[1] - all[0])})}</h2><button id="snap" aria-haspopup="dialog">${T("Save as image")}</button><p class="num"><b>${T("{a} of {b} items", {a:fmt(all[0]), b:fmt(all[1])})}</b>${plus(all)}, ${Math.floor(pct(all))}%${forge(all[2])}<small>${T("A hat for all four dwarves counts as 4")}</small></p>${bar(all)}
@@ -727,6 +731,7 @@ else {
 }
 $("main").addEventListener("click", e => {
   const a = e.target.closest("a[data-cat],a[data-way],a[data-all]"), b = e.target.closest("button");
+  if (b?.dataset.fold) { const w = b.dataset.fold, on = !wide.has(w); on ? wide.add(w) : wide.delete(w); b.setAttribute("aria-expanded", on); $("full" + w).hidden = !on; return; }
   if (a && WEB) return;
   if (a) { f.cat = a.dataset.cat || ""; f.way = a.dataset.way || ""; f.q = ""; f.by = f.way ? "way" : "type"; return; }
   if (!b) return;
