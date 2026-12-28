@@ -10,11 +10,11 @@ const day = (t, o = {year:"numeric"}) => new Date(t).toLocaleDateString(LOC, {mo
 const DW = {D:T("Driller"), E:T("Engineer"), G:T("Gunner"), S:T("Scout"), A:EN ? "Shared" : T("Shared gear")};
 const PAGES = {overview:T("Overview"), driller:T("Driller"), engineer:T("Engineer"), gunner:T("Gunner"), scout:T("Scout"), shared:T("Shared gear"), everything:T("All items")};
 const LETTER = {driller:"D", engineer:"E", gunner:"G", scout:"S", shared:"A"};
-const ORDER = ["Overclocks","Weapon frameworks","Weapon paint jobs","Traversal tool paint jobs","Armor","Armor paint jobs","Headwear","Beards","Moustaches","Sideburns","Eyebrows","Hair colors","Skin colors","Tattoos","Victory moves","Pickaxe","Bosco","Drinks","New items"];
+const ORDER = ["Overclocks","Weapon frameworks","Weapon paint jobs","Traversal tool paint jobs","Armor","Armor paint jobs","Headwear","Beards","Moustaches","Sideburns","Eyebrows","Hair colors","Skin colors","Tattoos","Victory moves","Pickaxe","Bosco","Drinks","Not in the game files"];
 const GROUPS = [["Equipment", ["Overclocks","Weapon frameworks","Weapon paint jobs","Traversal tool paint jobs"]], ["Cosmetics", ["Armor","Armor paint jobs","Headwear","Beards","Moustaches","Sideburns","Eyebrows","Hair colors","Skin colors","Tattoos","Victory moves"]]];
 const groupOf = c => GROUPS.findIndex(g => g[1].includes(c));
 const BOSCO = ["Frameworks", "Paint jobs"];
-const KEY = "drg-tracker-1", NEWER = "Newer than this tracker";
+const KEY = "drg-tracker-1", NEWER = "Not in the game files";
 // The line under the title: a plain sentence, or {f: file name, t: time, k: 1 when the page keeps up with the file}. Older visits stored it as English text.
 const about = l => { const m = typeof l === "string" && /^Showing (.+), loaded (.+)$/.exec(l), t = m && Date.parse(m[2]); if (t) l = {f:m[1], t}; if (l?.f && CODE === "ar") l = {...l, f:`\u2066${l.f}\u2069`}; return !l ? "" : typeof l === "string" ? T(l) : l.k ? T("Keeping up with {x}, saved {d}", {x:l.f, d:new Date(l.t).toLocaleString(LOC, {month:"long", day:"numeric", hour:"numeric", minute:"2-digit"})}) : T("Showing {x}, loaded {d}", {x:l.f, d:day(l.t)}); };
 let data = [], base = [], fresh = [], mono = new Set(), ids, own = new Set(), label = "", last = null, timer;
@@ -24,12 +24,15 @@ let f = {q:"", show:"missing", by:"type", cat:"", way:"", extra:false};
 let linked = new Map();   // unlocks that come together, by group number
 const has = w => !own.has("!" + w.k[0]) && w.k.some(k => own.has(k));
 const src = (x, w) => x.s[w.s || 0];
-const counts = (x, w) => src(x, w)[3] === "ok" || has(w);
+// Totals and percentages only cover what the base game can give you now, so they're the same for everyone. DLC and unavailable items you have are the "+" beside them.
+const counts = (x, w) => src(x, w)[3] === "ok";
 const core = w => !!w.u && own.has(w.u) && !has(w);   // found, waiting at the forge
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({v:2, own:[...own], label, fresh})); } catch {} };
-const tally = (test, who) => { let h = 0, t = 0, c = 0; for (const x of data) for (const w of x.w) if ((!who || w.w === who) && test(x, w) && counts(x, w)) { t++; if (has(w)) h++; else if (core(w)) c++; } return [h, t, c]; };
+// [have, all, unforged, extra, unknown]: extra is DLC and unavailable items you have, unknown is what a save has that the game files don't
+const tally = (test, who) => { const n = [0, 0, 0, 0, 0]; for (const x of data) for (const w of x.w) if ((!who || w.w === who) && test(x, w)) add(n, x, w); return n; };
+const add = (n, x, w) => { if (counts(x, w)) { n[1]++; if (has(w)) n[0]++; else if (core(w)) n[2]++; } else if (has(w)) n[x.new ? 4 : 3]++; };
 // Counts whatever one unlock gives together, such as a season reward for all four dwarves, as one. It's done once everything in it is there.
-const once = () => { const G = new Map(); let n = 0; for (const x of data) for (const w of x.w) if (counts(x, w)) { const k = w.t || `s${n++}`; G.set(k, (G.get(k) ?? true) && has(w)); } return [[...G.values()].filter(Boolean).length, G.size]; };
+const once = () => { const G = new Map(), E = new Set(); let n = 0; for (const x of data) for (const w of x.w) { const k = w.t || `s${n++}`; if (counts(x, w)) G.set(k, (G.get(k) ?? true) && has(w)); else if (!x.new && has(w)) E.add(k); } return [[...G.values()].filter(Boolean).length, G.size, 0, E.size]; };
 const pct = ([h, t]) => t ? h / t * 100 : 0;
 
 // ---- addresses. On claude.ai the pages are #names. The website (WEB) has a real address for every page, type, unlock method and item.
@@ -78,6 +81,9 @@ const say = (text, good) => { const m = $("msg"); m.hidden = !text; m.className 
 const cellAt = n => `${n % ids.cols / (ids.cols - 1) * 100}% ${Math.floor(n / ids.cols) / (ids.rows - 1) * 100}%`;
 const ic = n => n == null ? "" : mono.has(n) ? `<i class="ic m" aria-hidden="true" style="--p:${cellAt(n)}"></i>` : n >= 5000 ? `<i class="ic b" aria-hidden="true" style="background-position:${(n - 5000) % ids.wear[0] / (ids.wear[0] - 1) * 100}% ${Math.floor((n - 5000) / ids.wear[0]) / (ids.wear[1] - 1) * 100}%"></i>` : `<i class="ic" aria-hidden="true" style="background-position:${n % ids.cols / (ids.cols - 1) * 100}% ${Math.floor(n / ids.cols) / (ids.rows - 1) * 100}%"></i>`;
 const bar = n => `<div class="bar"><i style="width:${pct(n)}%"></i>${n[2] ? `<i style="width:${n[2] / n[1] * 100}%"></i>` : ""}</div>`;
+const plus = n => n[3] ? ` <span class="plus" dir="ltr" title="${T("+ is DLC and unavailable items")}">+${fmt(n[3])}</span>` : "";
+// "12 of 40 +3"; only the number when nothing here belongs to the totals
+const score = n => n[1] ? `${of(n[0], n[1])}${plus(n)}` : n[3] ? plus(n).trim() : n[4] ? fmt(n[4]) : T("None yet"), any = n => n[1] || n[3] || n[4];
 const unf = n => T("{n} unforged", {n:fmt(n)}), forge = n => n ? `, <span class="tag">${unf(n)}</span>` : "";
 const inCat = (x, w, v) => !v || (v[0] === "@" ? GROUPS.some(g => g[0] === v.slice(1) && g[1].includes(x.c)) : v.startsWith("Bosco|") ? x.c === "Bosco" && +w.g[1] === BOSCO.indexOf(v.slice(6)) : x.c === v);
 const groupIcon = g => g ? ids.icons.group.Cosmetics : ids.icons.group[LETTER[page()]] ?? ids.icons.group.E;
@@ -99,14 +105,14 @@ function overview() {
   stay();
   const all = tally(() => true), un = once();
   const block = (k, who) => {
-    const rings = l => `<div class="rings">${l.map(([c, n]) => `<a href="${link(k, c)}" data-cat="${esc(c)}"><div class="ring num" style="--v:${pct(n)}%;--u:${pct([n[0] + n[2], n[1]])}%"><b>${n[0]}<small>${EN ? "of" : "/"} ${n[1]}</small></b></div><span>${ic(ids.icons.type[c])}${esc(T(c))}</span></a>`).join("")}</div>`;
-    const tot = tally(() => true, who), cats = ORDER.map(c => [c, tally(x => x.c === c, who)]).filter(c => c[1][1]);
-    return `<section class="dw" style="--c:var(--${who})"><a class="lane" href="${link(k)}" data-all><span class="hx">${ic(ids.icons.face[who])}</span><h2>${PAGES[k]}<span class="num">${of(tot[0], tot[1])}${tot[2] ? `, ${unf(tot[2])}` : ""}</span></h2><b>${Math.floor(pct(tot))}%</b>${bar(tot)}</a>
-    ${GROUPS.map(([g, l], gi) => { const in_ = cats.filter(c => l.includes(c[0])); if (!in_.length) return ""; const n = tally(x => l.includes(x.c), who); return `<h3><a href="${link(k, "@" + g)}" data-cat="@${g}">${ic(gi ? ids.icons.group.Cosmetics : ids.icons.group[who])}${T(g)}</a><span class="num">${of(n[0], n[1])}${forge(n[2])}</span></h3>${rings(in_)}`; }).join("")}${cats.some(c => groupOf(c[0]) < 0) ? rings(cats.filter(c => groupOf(c[0]) < 0)) : ""}</section>`;
+    const rings = l => `<div class="rings">${l.map(([c, n]) => `<a href="${link(k, c)}" data-cat="${esc(c)}"><div class="ring num" style="--v:${n[1] ? pct(n) : 100}%;--u:${pct([n[0] + n[2], n[1]])}%"><b>${n[1] ? `${n[0]}<small>${EN ? "of" : "/"} ${n[1]}</small>${plus(n)}` : score(n)}</b></div><span>${ic(ids.icons.type[c])}${esc(T(c))}</span></a>`).join("")}</div>`;
+    const tot = tally(() => true, who), cats = ORDER.map(c => [c, tally(x => x.c === c, who)]).filter(c => any(c[1]));
+    return `<section class="dw" style="--c:var(--${who})"><a class="lane" href="${link(k)}" data-all><span class="hx">${ic(ids.icons.face[who])}</span><h2>${PAGES[k]}<span class="num">${score(tot)}${tot[2] ? `, ${unf(tot[2])}` : ""}</span></h2><b>${Math.floor(pct(tot))}%</b>${bar(tot)}</a>
+    ${GROUPS.map(([g, l], gi) => { const in_ = cats.filter(c => l.includes(c[0])); if (!in_.length) return ""; const n = tally(x => l.includes(x.c), who); return `<h3><a href="${link(k, "@" + g)}" data-cat="@${g}">${ic(gi ? ids.icons.group.Cosmetics : ids.icons.group[who])}${T(g)}</a><span class="num">${score(n)}${forge(n[2])}</span></h3>${rings(in_)}`; }).join("")}${cats.some(c => groupOf(c[0]) < 0) ? rings(cats.filter(c => groupOf(c[0]) < 0)) : ""}</section>`;
   };
-  const line = (v, n, i, top) => { const c = tally((x, w) => inWay(x, w, v)); return !c[1] ? "" : `<a href="${link("everything", "", v)}" data-way="${esc(v)}"${top ? ' class="top"' : ""}>${ic(i)}<span>${esc(T(n))}</span><span class="num">${of(c[0], c[1])}</span>${bar(c)}</a>`; };
-  $("main").innerHTML = `<section class="dw hero" style="--c:var(--O)"><h2>${T("{n} items to go", {n:fmt(all[1] - all[0])})}</h2><button id="snap" aria-haspopup="dialog">${T("Save as image")}</button><p class="num"><b>${T("{a} of {b} items", {a:fmt(all[0]), b:fmt(all[1])})}</b>, ${Math.floor(pct(all))}%${forge(all[2])}<small>${T("A hat for all four dwarves counts as 4")}</small></p>${bar(all)}
-    <p class="num"><b>${T("{a} of {b} unlocks", {a:fmt(un[0]), b:fmt(un[1])})}</b>, ${Math.floor(pct(un))}%<small>${T("Whatever unlocks together counts as 1")}</small></p>${bar(un)}</section>` +
+  const line = (v, n, i, top) => { const c = tally((x, w) => inWay(x, w, v)); return !any(c) ? "" : `<a href="${link("everything", "", v)}" data-way="${esc(v)}"${top ? ' class="top"' : ""}>${ic(i)}<span>${esc(T(n))}</span><span class="num">${score(c)}</span>${c[1] ? bar(c) : ""}</a>`; };
+  $("main").innerHTML = `<section class="dw hero" style="--c:var(--O)"><h2>${T("{n} items to go", {n:fmt(all[1] - all[0])})}</h2><button id="snap" aria-haspopup="dialog">${T("Save as image")}</button><p class="num"><b>${T("{a} of {b} items", {a:fmt(all[0]), b:fmt(all[1])})}</b>${plus(all)}, ${Math.floor(pct(all))}%${forge(all[2])}<small>${T("A hat for all four dwarves counts as 4")}</small></p>${bar(all)}
+    <p class="num"><b>${T("{a} of {b} unlocks", {a:fmt(un[0]), b:fmt(un[1])})}</b>${plus(un)}, ${Math.floor(pct(un))}%<small>${T("Whatever unlocks together counts as 1")}</small></p>${bar(un)}${all[3] ? `<p class="num key"><small>${T("+ is DLC and unavailable items")}</small></p>` : ""}</section>` +
     Object.entries(LETTER).map(([k, w]) => block(k, w)).join("") +
     `<section class="dw"><h2>${T("By unlock method")}</h2><div class="ways">${ids.ways.map(([g, i, subs]) => { const top = line(g, g, i, true); return top && `<div class="way">${top}${subs.map(([s, j]) => line(`${g}|${s}`, s, j)).join("")}</div>`; }).join("")}</div></section>`;
 }
@@ -242,10 +248,10 @@ let shown = new Set(), vis = new Set();
 function build(keep) {
   const q = f.q.trim().toLowerCase(), tree = new Map(), who = LETTER[page()] || "A", way = f.by === "way";
   const cats = new Set(), ways = new Set();   // filter choices that would list something
-  let h = 0, t = 0, u = 0;
+  const sum = [0, 0, 0, 0, 0], join = (a, b) => b.forEach((v, i) => a[i] += v);
   for (const {x, i, w:all} of scoped()) {
     const wp = x.wp != null ? ids.weapons[x.wp][0] : "", text = q && `${x.n} ${x.c} ${x.t || ""} ${x.r || ""} ${wp}${EN ? "" : ` ${x.en || ""} ${T(x.c)} ${T(x.t)} ${T(x.r)} ${T(wp)}`}`.toLowerCase();
-    const now = w => src(x, w)[3] === "ok" || f.extra || has(w);
+    const now = w => counts(x, w) || f.extra && !x.new || has(w);
     let ws = all.filter(w => now(w) || keep && vis.has(w));
     if (q && !text.includes(q)) ws = ws.filter(w => `${src(x, w).slice(0, 3).join(" ")} ${EN ? "" : `${T(src(x, w)[0])} ${T(src(x, w)[1])} ${det(src(x, w)[2])}`} ${forWhat(w).n}`.toLowerCase().includes(q));
     if (!ws.length) continue;
@@ -257,23 +263,23 @@ function build(keep) {
     // By unlock method, an entry appears under each method it has; by type it stays whole, under its main method.
     const parts = new Map();
     for (const w of inside) for (const m of way ? spots(x, w).filter(m => !f.way || m[0] === f.way.split("|")[0] && (!f.way.includes("|") || m[1] === f.way.split("|")[1])) : [src(x, w)]) { const k = way ? `${m[0]}|${m[1]}` : x.c === "Bosco" ? w.g : ""; if (!parts.has(k)) parts.set(k, Object.assign([], {m:way ? m : null})); parts.get(k).push(w); }
-    h += inside.filter(has).length; t += inside.filter(w => counts(x, w)).length; u += inside.filter(core).length;
+    for (const w of inside) add(sum, x, w);
     for (const [pk, l] of parts) {
       const freq = m => l.filter(w => src(x, w)[0] === m[0] && src(x, w)[1] === m[1]).length;
-      const m = l.m || l.map(w => src(x, w)).sort((a, b) => freq(b) - freq(a))[0], got = l.filter(has).length, tot = l.filter(w => counts(x, w)).length, raw = l.filter(core).length;
+      const m = l.m || l.map(w => src(x, w)).sort((a, b) => freq(b) - freq(a))[0], got = [0, 0, 0, 0, 0]; for (const w of l) add(got, x, w);
       const path = place(x, m, l[0]), nodes = [], key = `${i}:${pk}`;
       let at = tree;
-      for (const p of path.slice(0, 2).map(p => p || {n:"", o:-1})) { const n = at.get(p.n) || at.set(p.n, {...p, h:0, t:0, u:0, kids:new Map(), rows:[]}).get(p.n); n.h += got; n.t += tot; n.u += raw; nodes.push(n); at = n.kids; }
-      if (path[2]) { const L = nodes[1].labs ??= new Map(), n = L.get(path[2].n) || L.set(path[2].n, {h:0, t:0, u:0}).get(path[2].n); n.h += got; n.t += tot; n.u += raw; }
+      for (const p of path.slice(0, 2).map(p => p || {n:"", o:-1})) { const n = at.get(p.n) || at.set(p.n, {...p, sum:[0, 0, 0, 0, 0], kids:new Map(), rows:[]}).get(p.n); join(n.sum, got); nodes.push(n); at = n.kids; }
+      if (path[2]) { const L = nodes[1].labs ??= new Map(), n = L.get(path[2].n) || L.set(path[2].n, {sum:[0, 0, 0, 0, 0]}).get(path[2].n); join(n.sum, got); }
       if (!keep) for (const w of l) vis.add(w);
       if (keep ? keep.has(key) : seen(l)) nodes[1].rows.push({x, i, w:l, k:key, label:path[2], key:order(x, l, m)});
     }
   }
-  const num = (n, id) => `<span class="num" data-h="${esc(id)}">${n.t ? `${of(n.h, n.t)}${forge(n.u)}` : T("None yet")}</span>`, by = (a, b) => a.o - b.o;
-  const cards = (S, id) => { let out = "", last; for (const r of S.rows.sort((a, b) => cmp(a.key, b.key))) { const l = r.label?.n; if (out === "" || l !== last) out += `${out ? "</div>" : ""}${l ? `<h5>${ic(r.label.c)}${ic(r.label.i)}${esc(T(l))}${num(S.labs.get(l), `${id}/${l}`)}</h5>` : ""}<div class="grid">`; last = l; out += card(r); } return out + "</div>"; };
-  const SEP = EN ? ", " : " · ", count = `${T("{n} missing", {n:fmt(t - h - u)})}${u ? `${SEP}${unf(u)}` : ""}${SEP}${T("{a} of {b} unlocked", {a:fmt(h), b:fmt(t)})}`;
-  const html = [...tree.values()].sort(by).map(G => { const subs = [...G.kids.values()].filter(S => S.rows.length).sort(by); return subs.length ? `<section class="big" style="--c:var(--${who})"><h3>${ic(G.i)}<span>${esc(T(G.n))}</span>${num(G, G.n)}<div data-h="${esc(`bar ${G.n}`)}" style="grid-column:1/-1">${bar([G.h, G.t, G.u])}</div></h3>${subs.map(S => `${S.n ? `<h4>${ic(S.c)}${ic(S.i)}<span>${esc(T(S.n))}</span>${num(S, `${G.n}/${S.n}`)}</h4>` : ""}${cards(S, `${G.n}/${S.n}`)}`).join("")}</section>` : ""; }).join("")
-    || `<div class="none">${t && t === h && f.show === "missing" ? `${T("Everything here is unlocked.")} <button data-show="all" style="margin-inline-start:10px">${T("Show the items")}</button>` : T(f.show === "forge" && !q ? "Nothing here is waiting at the forge." : "No items match. Clear the search or choose other filters.")}</div>`;
+  const num = (n, id) => `<span class="num" data-h="${esc(id)}">${score(n.sum)}${forge(n.sum[2])}</span>`, by = (a, b) => a.o - b.o, meter = (n, id) => n.sum[1] ? `<div class="meter" data-h="${esc(`bar ${id}`)}">${bar(n.sum)}</div>` : "";
+  const cards = (S, id) => { let out = "", last; for (const r of S.rows.sort((a, b) => cmp(a.key, b.key))) { const l = r.label?.n; if (out === "" || l !== last) out += `${out ? "</div>" : ""}${l ? `<h5>${ic(r.label.c)}${ic(r.label.i)}<span>${esc(T(l))}</span>${num(S.labs.get(l), `${id}/${l}`)}${meter(S.labs.get(l), `${id}/${l}`)}</h5>` : ""}<div class="grid">`; last = l; out += card(r); } return out + "</div>"; };
+  const SEP = EN ? ", " : " · ", [h, t, u] = sum, count = t ? `${T("{n} missing", {n:fmt(t - h - u)})}${u ? `${SEP}${unf(u)}` : ""}${SEP}${T("{a} of {b} unlocked", {a:fmt(h), b:fmt(t)})}${plus(sum)}` : any(sum) ? `${T("Unlocked")}: ${score(sum)}` : T("None yet");
+  const html = [...tree.values()].sort(by).map(G => { const subs = [...G.kids.values()].filter(S => S.rows.length).sort(by); return subs.length ? `<section class="big" style="--c:var(--${who})"><h3>${ic(G.i)}<span>${esc(T(G.n))}</span>${num(G, G.n)}${meter(G, G.n)}</h3>${subs.map(S => `${S.n ? `<h4>${ic(S.c)}${ic(S.i)}<span>${esc(T(S.n))}</span>${num(S, `${G.n}/${S.n}`)}${meter(S, `${G.n}/${S.n}`)}</h4>` : ""}${cards(S, `${G.n}/${S.n}`)}`).join("")}</section>` : ""; }).join("")
+    || `<div class="none">${any(sum) && t === h && f.show === "missing" ? `${T("Everything here is unlocked.")} <button data-show="all" style="margin-inline-start:10px">${T("Show the items")}</button>` : T(f.show === "forge" && !q ? "Nothing here is waiting at the forge." : "No items match. Clear the search or choose other filters.")}</div>`;
   return {html, count, cats, ways, keys:[...tree.values()].flatMap(G => [...G.kids.values()].flatMap(S => S.rows.map(r => r.k)))};
 }
 
@@ -287,7 +293,7 @@ function list() {
     b.setAttribute("aria-label", `${T(id === "cat" ? "Type" : "Unlock method")}: ${f[id] && o ? o.n : T(none)}`);
     b.nextElementSibling.hidden = !f[id]; b.classList.toggle("on", !!f[id]);
   }
-  $("count").textContent = r.count; $("list").innerHTML = r.html;
+  $("count").innerHTML = r.count; $("list").innerHTML = r.html;
 }
 
 // Redraw only what changed, in place, so the page doesn't move.
@@ -295,7 +301,7 @@ function refresh() {
   closeTip();
   if (page() === "overview") { overview(); return; }
   const r = build(shown), t = document.createElement("template"), old = new Map([...$("list").querySelectorAll("[data-k],[data-h]")].map(e => [e.dataset.k ?? "h " + e.dataset.h, e]));
-  t.innerHTML = r.html; live = {cat:r.cats, way:r.ways}; $("count").textContent = r.count;
+  t.innerHTML = r.html; live = {cat:r.cats, way:r.ways}; $("count").innerHTML = r.count;
   for (const e of t.content.querySelectorAll("[data-k],[data-h]")) { const o = old.get(e.dataset.k ?? "h " + e.dataset.h); if (o && o.outerHTML !== e.outerHTML) o.replaceWith(e.cloneNode(true)); }
 }
 
@@ -559,10 +565,10 @@ function catalog() {
   for (const r of fresh) { const k = (r[0] === "U" ? "S" : r[0]) + r[2]; (byId.get(k) || byId.set(k, []).get(k)).push(r); }
   for (const l of byId.values()) {
     const kind = l[0][0] === "U" ? "S" : l[0][0], id = l[0][2], slot = l.find(r => r[3])?.[3];
-    const [c, n] = kind === "V" ? slot ? [slot, EN ? `New ${ONE[slot] || "cosmetic"}` : T("New unlock {n}", {n:""}).trim()] : ["New items", EN ? "New cosmetic" : T("New unlock {n}", {n:""}).trim()] : {P:["Victory moves", "New victory move"], K:["Pickaxe", "New pickaxe part"], R:["Drinks", "New drink"], S:["New items", "New forge item"], G:[l.length > 1 ? "Weapon paint jobs" : "New items", "New weapon skin"], L:["New items", "New DLC pack"]}[kind].map((t, i) => i && !EN ? T("New unlock {n}", {n:""}).trim() : t);
+    const [c, n] = kind === "V" ? slot ? [slot, EN ? `Unknown ${ONE[slot] || "cosmetic"}` : T("Unknown item {n}", {n:""}).trim()] : [NEWER, EN ? "Unknown cosmetic" : T("Unknown item {n}", {n:""}).trim()] : {P:["Victory moves", "Unknown victory move"], K:["Pickaxe", "Unknown pickaxe part"], R:["Drinks", "Unknown drink"], S:[NEWER, "Unknown forge item"], G:[l.length > 1 ? "Weapon paint jobs" : NEWER, "Unknown weapon skin"], L:[NEWER, "Unknown DLC pack"]}[kind].map((t, i) => i && !EN ? T("Unknown item {n}", {n:""}).trim() : t);
     const w = kind === "G" ? l.map(r => { const g = ids.guns[r[1]]; return {w:g == null ? "A" : ids.weapons[g][2], g:g == null ? "A" : `w${g}`, k:[r[1].slice(0, 8) + id]}; })
       : kind === "V" || kind === "P" ? [...new Set(l.map(r => r[1]))].map(o => ({w:o, g:o, k:[o + id]})) : [{w:"A", g:"A", k:[(kind === "L" ? "L" : "A") + id], ...(kind === "S" ? {u:"U" + id} : {})}];
-    const x = {c, n, i:ids.icons.new, s:[[NEWER, "", "", "ok", 0]], w, new:1, d:T("A save loaded here has this unlock, but it isn't in the game files this tracker was built from (version 1.40). It most likely came with a newer update, or an update since removed it from the game. If it's new, its name and picture will show once the tracker is updated.")};
+    const x = {c, n, i:ids.icons.new, s:[[NEWER, "", "", "new", 0]], w, new:1, d:T("A save loaded here has this, but it isn't in the game files this tracker was built from (version 1.40). It usually comes from a mod, or from a game update newer than this tracker. It doesn't count toward the totals.")};
     rows.push(x); (names.get(n) || names.set(n, []).get(n)).push(x);
   }
   for (const l of names.values()) if (l.length > 1) l.forEach((x, i) => x.n += ` ${i + 1}`);
@@ -580,7 +586,7 @@ async function open(file, quiet) {
     label = {f:file.name, t:Date.now()};
     save(); if ($("load").open) $("load").close(); draw();
     const n = tally(() => true), more = data.filter(x => x.new && x.w.some(has)).length;
-    say(`${T("Save loaded: {a} of {b} unlocked.", {a:fmt(n[0]), b:fmt(n[1])})}${more ? !EN ? ` ${T("{n} unlocks are newer than this tracker, so they're listed with a placeholder picture.", {n:more})}` : ` ${more === 1 ? "1 unlock is" : `${more} unlocks are`} newer than this tracker, so ${more === 1 ? "it's" : "they're"} listed with a placeholder picture.` : ""}`, true);
+    say(`${T("Save loaded: {a} of {b} unlocked.", {a:fmt(n[0]), b:fmt(n[1])})}${more ? ` ${EN && more === 1 ? "1 unlock isn't in the game files, so it's listed separately and doesn't count toward the totals." : T("{n} unlocks aren't in the game files, so they're listed separately and don't count toward the totals.", {n:fmt(more)})}` : ""}`, true);
   } catch (e) {
     const t = `${T("Couldn't read {x}.", {x:file.name})} ${e instanceof RangeError || /ends unexpectedly/.test(e.message) && !EN ? T("The file looks damaged or incomplete.") : T(e.message)} ${T("Your progress here hasn't changed.")}`;
     if ($("load").open) { $("oops").textContent = t; $("oops").hidden = false; $("load").scrollTop = 0; } else say(t);
@@ -594,7 +600,7 @@ function take(keys) {   // what a save has, as this page's progress; returns how
   return data.length - n;
 }
 async function again(file) {
-  const keys = readSave(await file.arrayBuffer(), ids), old = tally(() => true), more = take(keys), now = tally(() => true), d = now[0] - old[0];
+  const keys = readSave(await file.arrayBuffer(), ids), old = tally(() => true), more = take(keys), now = tally(() => true), got = n => n[0] + n[3] + n[4], d = got(now) - got(old);
   save(); if (more || page() === "overview") { const y = scrollY; draw(); scrollTo(0, y); } else if (!V) refresh();
   if (d || now[2] !== old[2]) { say(""); toast(d > 0 ? EN ? `Save updated: ${fmt(d)} new unlock${d > 1 ? "s" : ""}` : `${T("Save updated")}: +${fmt(d)}` : T("Save updated"), null); $("undo").hidden = true; }
 }
@@ -658,7 +664,7 @@ async function share(by) {
   $("sharemsg").textContent = T("Drawing the picture…"); $("keep").hidden = $("copyimg").hidden = true;
   try {
     sheets ??= Promise.all([picture("icons.webp"), picture("wear.webp")]).catch(e => { sheets = null; throw e; });
-    const [icons, wear] = await sheets, S = {icons, wear, cols:ids.cols, wearCols:ids.wear[0], mono}, n = tally(() => true), way = v => tally((x, w) => inWay(x, w, v));
+    const [icons, wear] = await sheets, S = {icons, wear, cols:ids.cols, wearCols:ids.wear[0], mono}, n = tally(() => true), way = v => { const c = tally((x, w) => inWay(x, w, v)); return c[1] ? c : [c[3], c[3], 0]; };
     const d = {total:n, once:once(), T, loc:LOC, title:EN ? "DEEP ROCK GALACTIC UNLOCKS" : T("Deep Rock Galactic unlocks").toLocaleUpperCase(LOC), when:day(Date.now())};
     if (sort !== "way") Object.assign(d, {lanes:Object.entries(LETTER).map(([k, w]) => ({n:PAGES[k], c:css.getPropertyValue("--" + w).trim(), i:I.face[w], v:tally(() => true, w)})), types:ORDER.map(c => ({n:T(c), i:I.type[c], v:tally(x => x.c === c)})).filter(t => t.v[1])});
     if (sort !== "type") d.ways = ids.ways.map(([g, i, subs]) => ({n:T(g), i, v:way(g), subs:subs.map(([s, j]) => ({n:T(s), i:j, v:way(`${g}|${s}`)})).filter(s => s.v[1])})).filter(w => w.v[1]);
@@ -763,7 +769,7 @@ async function start(state) {
     base = d; ids = i; const I = i.icons, dot = (1.5).toLocaleString(LOC)[1];
     // The game's own names, descriptions and effects in this language; what the game leaves in English stays in English.
     if (!EN) for (const x of d) { const q = LANG.items[x.id] || {}; x.en = x.n; x.n = q.n || x.n; if (q.d) x.d = q.d; if (q.e) x.e = x.e.map((e, i) => [q.e[i] || e[0], e[1]]); if (dot !== ".") x.q = x.q?.map(v => [v[0], v[1], v[2].replace(/(\d)\.(\d)/, `$1${dot}$2`), v[3]]); }
-    I.type["New items"] = I.new; mono = new Set([...i.gray, I.new, ...I.bosco.map(b => b[1])]);
+    I.type[NEWER] = I.new; mono = new Set([...i.gray, I.new, ...I.bosco.map(b => b[1])]);
     for (const x of d) for (const w of x.w) if (w.t) (linked.get(w.t) || linked.set(w.t, []).get(w.t)).push([x, w]);
     document.documentElement.style.setProperty("--sheet", `${i.cols * 100}% ${i.rows * 100}%`);
     document.documentElement.style.setProperty("--sheet2", `${i.wear[0] * 100}% ${i.wear[1] * 100}%`);
