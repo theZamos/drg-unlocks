@@ -105,7 +105,8 @@ let wide = new Set();   // dwarves whose section is opened up on the overview
 function overview() {
   stay();
   const all = tally(() => true), un = once();
-  const ring = n => `--v:${n[1] ? pct(n) : 100}%;--u:${pct([n[0] + n[2], n[1]])}%`;
+  // A full ring has no gray in it at all, or a sliver would show at the top where the sweep ends.
+  const ring = n => n[0] === n[1] ? "background:var(--c)" : n[0] + n[2] === n[1] ? `background:conic-gradient(var(--c) ${pct(n)}%,var(--U) 0)` : `--v:${pct(n)}%;--u:${pct([n[0] + n[2], n[1]])}%`;
   // Folded, a section is one row of hexagons with only their icons; what they stand for is in the tooltip.
   const strip = (k, l) => `<div class="strip" style="--m:${Math.max(15, l.length)}">${l.map(([c, n]) => { const t = `${T(c)}: ${score(n).replace(/<[^>]+>/g, "")}${n[2] ? `, ${unf(n[2])}` : ""}`; return `<a href="${link(k, c)}" data-cat="${esc(c)}" title="${esc(t)}" aria-label="${esc(t)}"><div class="ring" style="${ring(n)}">${ic(ids.icons.type[c])}</div></a>`; }).join("")}</div>`;
   const block = (k, who) => {
