@@ -16,9 +16,15 @@ async function sharePen(H, d, S) {
   const bar = (v, x, y, w, h, color = O) => { g.fillStyle = "#000"; g.fillRect(x, y, w, h); const a = v[1] ? w * v[0] / v[1] : 0; g.fillStyle = color; g.fillRect(x, y, a, h); if (v[2]) { g.fillStyle = U; g.fillRect(x + a, y, w * v[2] / v[1], h); } };
   const hex = (x, y, r) => { g.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * k - Math.PI / 2; g[k ? "lineTo" : "moveTo"](x + r * Math.cos(a), y + r * Math.sin(a)); } g.closePath(); };
   const bg = g.createRadialGradient(W * .5, H * .35, 60, W * .5, H * .35, 1000); bg.addColorStop(0, "#51452a"); bg.addColorStop(.5, "#2d2617"); bg.addColorStop(1, "#120f09"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  text(d.title, 56, 92, "62px Head", O); text(d.when, W - 56, 88, "22px Num", soft, "right");
+  // The site's icon: a check mark in a hexagon, h high, with its left edge at x and its middle at y. Returns its width.
+  const badge = (x, y, h) => {
+    const k = h / 199, X = v => x + (v - 10) * k, Y = v => y + (v - 96) * k, poly = p => { g.beginPath(); p.forEach(([a, b], i) => g[i ? "lineTo" : "moveTo"](X(a), Y(b))); };
+    g.lineJoin = "miter"; g.strokeStyle = O; poly([[96, 8.2], [172, 52.1], [172, 139.9], [96, 183.8], [20, 139.9], [20, 52.1]]); g.closePath(); g.fillStyle = "#17130c"; g.fill(); g.lineWidth = 20 * k; g.stroke();
+    poly([[61, 100], [87, 125.6], [136, 73]]); g.lineWidth = 23 * k; g.stroke(); return 172 * k;
+  };
+  const date = text(d.when, W - 56, 88, "22px Num", soft, "right"), tx = 70 + badge(56, 70, 60); let tz = 62; do g.font = `${tz}px Head${BACK}`; while (g.measureText(d.title).width > W - 86 - date - tx && --tz > 30); text(d.title, tx, 92, `${tz}px Head`, O);
   g.beginPath(); g.moveTo(40, 122); g.lineTo(W - 40, 122); g.lineTo(W - 40, H - 90); g.lineTo(W - 74, H - 56); g.lineTo(40, H - 56); g.closePath(); g.fillStyle = "#0a0805c4"; g.fill(); g.fillStyle = O; g.fillRect(40, 118, W - 80, 6);
-  text("drg-unlocks.com", 56, H - 18, "30px Head", O); text(T("A fan-made tracker. Not made or endorsed by Ghost Ship Games."), W - 56, H - 20, "20px Text", soft, "right");
+  text("drg-unlocks.com", 64 + badge(56, H - 28, 32), H - 18, "30px Head", O); text(T("A fan-made tracker. Not made or endorsed by Ghost Ship Games."), W - 56, H - 20, "20px Text", soft, "right");
   // The largest size up to z that keeps the text within w
   const fit = (s, x, y, z, face, w, color = "#fff", align = "left") => { do g.font = `${z}px ${face}${BACK}`; while (g.measureText(s).width > w && --z > 9); return text(s, x, y, `${z}px ${face}`, color, align); };
   // R: right edge. "+" is DLC and unavailable items, which aren't part of the total.

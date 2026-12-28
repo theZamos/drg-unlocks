@@ -30,7 +30,7 @@ button.main:hover{border-color:#ffc14d;background-image:linear-gradient(#ffc14d,
 .num{font-family:Num,Text,var(--plain);font-size:.86em;letter-spacing:.02em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .top .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;padding-block:24px 16px}
-.top h1{font-size:clamp(34px,6vw,52px);color:var(--O)}
+.top h1{font-size:clamp(34px,6vw,52px);color:var(--O);display:flex;align-items:center;gap:.24em}.top h1 svg{flex:none;height:1.02em}@media(max-width:350px){.top h1{font-size:31px}}
 .top .who{margin:4px 0 0;color:var(--soft)}
 .top .main{margin-inline-start:auto}
 nav{position:sticky;top:0;z-index:5;background:#120f09}
