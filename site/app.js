@@ -664,10 +664,13 @@ async function share(by) {
   $("sharemsg").textContent = T("Drawing the picture…"); $("keep").hidden = $("copyimg").hidden = true;
   try {
     sheets ??= Promise.all([picture("icons.webp"), picture("wear.webp")]).catch(e => { sheets = null; throw e; });
-    const [icons, wear] = await sheets, S = {icons, wear, cols:ids.cols, wearCols:ids.wear[0], mono}, n = tally(() => true), way = v => { const c = tally((x, w) => inWay(x, w, v)); return c[1] ? c : [c[3], c[3], 0]; };
-    const d = {total:n, once:once(), T, loc:LOC, title:EN ? "DEEP ROCK GALACTIC UNLOCKS" : T("Deep Rock Galactic unlocks").toLocaleUpperCase(LOC), when:day(Date.now())};
+    const [icons, wear] = await sheets, S = {icons, wear, cols:ids.cols, wearCols:ids.wear[0], mono}, n = tally(() => true), way = v => tally((x, w) => inWay(x, w, v));
+    const d = {total:n, once:once(), T, loc:LOC, title:EN ? "DEEP ROCK GALACTIC UNLOCKS" : T("Deep Rock Galactic unlocks").toLocaleUpperCase(LOC).replace("GALACTİC", "GALACTIC"), when:day(Date.now())};
     if (sort !== "way") Object.assign(d, {lanes:Object.entries(LETTER).map(([k, w]) => ({n:PAGES[k], c:css.getPropertyValue("--" + w).trim(), i:I.face[w], v:tally(() => true, w)})), types:ORDER.map(c => ({n:T(c), i:I.type[c], v:tally(x => x.c === c)})).filter(t => t.v[1])});
-    if (sort !== "type") d.ways = ids.ways.map(([g, i, subs]) => ({n:T(g), i, v:way(g), subs:subs.map(([s, j]) => ({n:T(s), i:j, v:way(`${g}|${s}`)})).filter(s => s.v[1])})).filter(w => w.v[1]);
+    if (sort !== "type") {
+      const [packs, away, ...rest] = ["Paid DLC", "Not available now", ...ids.ways.map(w => w[0]).filter(g => !["Paid DLC", "Not available now", NEWER].includes(g))].map(key => { const [g, i, subs] = ids.ways.find(w => w[0] === key); return {key, n:T(g), i, v:way(g), subs:subs.map(([s, j]) => ({n:T(s), i:j, v:way(`${g}|${s}`)}))}; });
+      Object.assign(d, {packs, gone:away, ways:rest.map(w => ({...w, subs:w.subs.filter(s => s.v[1])}))});
+    }
     const blob = await drawShare(d, S);
     if (mine !== sort) return;   // the other picture was asked for meanwhile
     shot = blob;
