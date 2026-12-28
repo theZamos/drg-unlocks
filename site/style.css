@@ -57,6 +57,12 @@ main{padding-block:28px 72px}
 .lane b{position:absolute;inset-inline-end:14px;top:50%;translate:0 -50%;font:400 30px/1 Head,var(--alt);-webkit-text-stroke:5px #000;paint-order:stroke;z-index:1}
 .plus{color:var(--O);white-space:nowrap}.lane h2 .plus{display:inline}.lane h2 .plus{color:#fff}.way a:not(.x):not(:has(.bar)) .ic{grid-row:auto}.dw.hero .num.key{margin-top:0}.dw.hero .num.key small{float:none}.ring .plus{display:block;font-size:14px}
 .lane:hover .bar{outline:2px solid #fff}
+.fold{display:flex;gap:10px;align-items:center;margin-block:16px 26px}.fold .lane{flex:1;min-width:0;margin:0}
+.fold button{flex:none;width:58px;height:58px;padding:0;position:relative;background:#000;border-color:var(--line)}.fold button:hover{border-color:var(--O)}
+.fold button::after{content:"";position:absolute;left:50%;top:50%;border:11px solid transparent;border-top:14px solid var(--O);border-bottom:0;translate:-50% -50%}.fold button[aria-expanded=true]::after{rotate:180deg}
+.full{padding-top:6px}
+.strip{--n:var(--m);display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px 6px;justify-items:center}.strip:has(+.full:not([hidden])){display:none}
+.strip a{container-type:inline-size;width:100%;max-width:72px}.strip .ring{width:100cqw;height:106cqw}.strip .ring::before{inset:9cqw}.strip .ring .ic{--z:50cqw;position:relative}.strip a:hover .ring::before{background:#4a2f05}
 .dw h3{display:flex;gap:10px;align-items:center;font-size:24px;margin:22px 0 10px;padding-bottom:6px;border-bottom:2px solid;border-image:linear-gradient(var(--dir),var(--O),#ff9c0000) 1}.dw h3 a{display:flex;gap:10px;align-items:center;color:inherit;text-decoration:none}.dw h3 a:hover{color:var(--O)}.dw h3 .ic{--z:32px}.dw h3 .num{margin-inline-start:auto;font-size:16px;color:var(--soft)}
 .rings{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
 .rings a{background:#000000a8;border:2px solid #453e30;border-radius:0 0 12px 0;corner-shape:bevel;padding:12px 8px 10px;text-align:center;color:inherit;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -73,7 +79,7 @@ main{padding-block:28px 72px}
 .way .top{font:400 24px/1.1 Head,var(--alt);background:#000;border-bottom:2px solid;border-image:linear-gradient(var(--dir),var(--O),#ff9c0033) 1}.way .top .ic{--z:42px;grid-row:span 2}.way .num{font-size:15px}
 .way .top .bar{height:10px}
 .way a:not(.top) .ic{grid-row:span 2;margin-inline:7px}.way a:not(.top) .ic.b{--z:42px;margin-inline:0}
-@media(max-width:560px){.dw{padding:14px 12px}.lane h2{font-size:23px}.lane h2 span{font-size:15px}.lane b{font-size:24px}.hero{grid-template-columns:1fr}}
+@media(max-width:560px){.strip{--n:8}.fold{gap:6px}.fold button{width:44px}.dw{padding:14px 12px}.lane h2{font-size:23px}.lane h2 span{font-size:15px}.lane b{font-size:24px}.hero{grid-template-columns:1fr}}
 .head{font-size:42px;color:var(--O)}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 8px;align-items:center}
 .tools input[type=search]{min-height:44px;font-size:18px;background:#000;border:2px solid var(--line);border-radius:0;padding:6px 12px}
@@ -227,3 +233,5 @@ html:lang(ja){--alt:"Hiragino Sans","Yu Gothic UI",Meiryo,"Noto Sans JP","Noto S
 :is(.it b,.it p,.rings a>span span,.rings a>span,.way .top span,.way span,.big :is(h3,h4,h5) span,.big h5,main :is(h2,h3),.lane h2,.tip b,.tip p,.tip li,#view :is(h2,h3,h6,p,li),.pop :is(h2,h3,p)):not(.num){overflow-wrap:anywhere;min-width:0}
 :not(:lang(en)):is(.it b,.it p,.rings a>span,.way .top span,.way span,.big :is(h3,h4,h5) span,main h2,.lane h2,.tip b,.tip p,.tip li,#view :is(h2,p,li)):not(.num){hyphens:auto;hyphenate-limit-chars:10 4 4}
 #extra{flex:none}
+@media(max-width:400px){.lane{padding-inline-start:36px}.lane .hx{width:72px;height:80px}.lane .hx i{--z:72px;width:66px;height:73px}.lane .hx i.m{--z:46px;width:46px;height:46px}.lane h2,html:not(:lang(en)) .lane h2{inset-inline-start:80px}html:not(:lang(en)) .lane h2{inset-inline-end:62px}.lane b{font-size:22px;inset-inline-end:10px}}
+@media(max-width:350px){.lane h2,html:not(:lang(en)) .lane h2{font-size:18px}.lane h2 span{font-size:13px}.lane h2 .plus{display:none}html:not(:lang(en)) .lane h2{inset-inline-end:48px}.lane b{font-size:19px;inset-inline-end:8px}}
