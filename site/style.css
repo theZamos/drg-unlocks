@@ -55,6 +55,7 @@ main{padding-block:28px 72px}
 .lane h2{position:absolute;inset-inline-start:104px;top:50%;translate:0 -50%;font-size:27px;-webkit-text-stroke:5px #000;paint-order:stroke;z-index:1}
 .lane h2 span{display:block;font-size:17px;line-height:1.2}
 .lane b{position:absolute;inset-inline-end:14px;top:50%;translate:0 -50%;font:400 30px/1 Head,var(--alt);-webkit-text-stroke:5px #000;paint-order:stroke;z-index:1}
+.plus{color:var(--O);white-space:nowrap}.lane h2 .plus{display:inline}.lane h2 .plus{color:#fff}.way a:not(.x):not(:has(.bar)) .ic{grid-row:auto}.dw.hero .num.key{margin-top:0}.dw.hero .num.key small{float:none}.ring .plus{display:block;font-size:14px}
 .lane:hover .bar{outline:2px solid #fff}
 .dw h3{display:flex;gap:10px;align-items:center;font-size:24px;margin:22px 0 10px;padding-bottom:6px;border-bottom:2px solid;border-image:linear-gradient(var(--dir),var(--O),#ff9c0000) 1}.dw h3 a{display:flex;gap:10px;align-items:center;color:inherit;text-decoration:none}.dw h3 a:hover{color:var(--O)}.dw h3 .ic{--z:32px}.dw h3 .num{margin-inline-start:auto;font-size:16px;color:var(--soft)}
 .rings{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
@@ -106,6 +107,7 @@ main{padding-block:28px 72px}
 .big h5{font:400 19px/1.1 Head,var(--alt);color:var(--soft);display:flex;gap:8px;align-items:center;margin:16px 0 8px}
 .big h5 .ic{--z:30px}.big h5 .num{margin-inline-start:auto;flex:none}
 .big h3 .num,.big h4 .num,.big h5 .num{font-size:15px;color:var(--soft);flex:none}.big h4 .num{margin-inline-start:auto}
+.big h3 .meter{grid-column:1/-1}.big :is(h4,h5):has(.meter){flex-wrap:wrap;row-gap:6px}.big :is(h4,h5) .meter{flex:0 0 100%}.big h4:has(.meter){border:0;padding-bottom:0}.big :is(h4,h5)>span:not(.num){flex:1 1 0}.big h4 .bar{height:7px}.big h5 .bar{height:4px}
 .big h3+.grid{margin-top:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,345px),1fr));gap:8px}
 .it{position:relative;background:var(--panel);border:2px solid #453e30;border-radius:0 0 16px 0;corner-shape:bevel;padding:10px;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto minmax(49px,auto);gap:2px 14px;align-content:start}
@@ -207,7 +209,7 @@ body.drag::after{content:attr(data-drop);pointer-events:none;position:fixed;inse
 #nav.tight{gap:2px;overflow:hidden}#nav.tight a{flex:1 1 0;justify-content:center;padding-inline:0}#nav.tight span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#nav.tight .ic{--z:30px}
 /* website: languages */
 #lang{min-height:44px;max-width:190px;background:var(--panel);border:2px solid #8b8371;padding:6px 10px;font-size:18px}#lang:hover{border-color:var(--O)}
-#offer{background:#2b2519;padding-block:8px}#offer .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}#offer button.shut{margin-inline-start:auto;border:0;background:none}
+#offer{background:#2b2519;padding-block:8px}#offer .wrap{display:flex;gap:8px 16px;align-items:center}#offer button.shut{margin-inline-start:auto;border:0;background:none}
 html:lang(ja){--alt:"Hiragino Sans","Yu Gothic UI",Meiryo,"Noto Sans JP","Noto Sans CJK JP",sans-serif;--plain:"Hiragino Sans","Yu Gothic UI",Meiryo,"Noto Sans JP","Noto Sans CJK JP",sans-serif}html:lang(ko){--alt:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif;--plain:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif}html:lang(zh-Hans){--alt:"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif;--plain:"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif}html:lang(zh-Hant){--alt:"PingFang TC","Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC",sans-serif;--plain:"PingFang TC","Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC",sans-serif}html:lang(ar){--alt:"Segoe UI","Geeza Pro","Noto Sans Arabic",Tahoma,sans-serif;--plain:"Segoe UI","Geeza Pro","Noto Sans Arabic",Tahoma,sans-serif}
 :lang(ar) .num,.num:lang(ar){letter-spacing:0}[dir=rtl] strong{unicode-bidi:plaintext}
 [dir=rtl]{--dir:270deg}[dir=rtl] :is(.val,code){direction:ltr;unicode-bidi:isolate;text-align:start}[dir=rtl] .tip .val{margin:0 auto 0 0}[dir=rtl] :is(.tip p,.tip li span,.tip header b,.it b){unicode-bidi:plaintext;text-align:right}
