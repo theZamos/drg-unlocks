@@ -35,6 +35,7 @@ const had=get("localStorage"),own=had||(navigator.languages||[navigator.language
 if(at)try{sessionStorage.setItem("drg-lang",l[0])}catch{}SITE.lang=l[0];SITE.own=own[0];if(r.lang!==l[2]){r.lang=l[2];r.classList.add("swap")}if(l[0]==="ar")r.dir="rtl";else r.removeAttribute("dir")}`;
 
 // One real page per address, so links, bookmarks and link previews work without a server.
+// Search engines see the app with no save loaded, so data-nosnippet keeps its counts out of search results; they show the page's description instead.
 function write(page, title, text, {image = "og.png", body = "", lost = false, big = true, same = ""} = {}) {   // same: the page this one repeats
   const dir = page || (EN ? "" : L.dir + "/"), depth = dir.split("/").filter(Boolean).length, base = lost ? ROOT : "../".repeat(depth) || "./", url = SITE + dir, full = title ? `${title} | Deep Rock Galactic Unlock Tracker` : `${NAME} | ${EN ? "Deep Rock Galactic overclocks and cosmetics" : T("Deep Rock Galactic unlocks")}`;
   if (!lost && !same) urls.push(url);
@@ -49,12 +50,12 @@ function write(page, title, text, {image = "og.png", body = "", lost = false, bi
 ${lost ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(same ? SITE + same : url)}">${page ? "" : LANGS.map(l => `<link rel="alternate" hreflang="${l.tag}" href="${esc(SITE + (l.dir && l.dir + "/"))}">`).join("") + `<link rel="alternate" hreflang="x-default" href="${SITE}">`}
 <meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(title || NAME)}"><meta property="og:description" content="${esc(text)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(SITE + image)}"><meta name="twitter:card" content="${big ? "summary_large_image" : "summary"}">`}
 <meta name="theme-color" content="#ff9c00"><meta name="darkreader-lock">
-<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css${v}">
+<link rel="icon" type="image/png" sizes="192x192" href="icon.png"><link rel="stylesheet" href="style.css${v}">
 <style>.js .plain,html:not(.js) :is(.wait,.who,.side3){display:none}main .plain a{color:var(--O)}.swap :is(header.top,main){visibility:hidden}</style>
 </head>
 <body>
-${fill(SHELL).replace('id="nav"></div>', `id="nav">${Object.entries(PAGES).map(([d, [n]]) => a(d + "/", T(n), ' class="plain"')).join("")}</div>`)
-  .replace(`<p>${T("Loading the catalog…")}</p></main>`, `<p class="wait">${T("Loading the catalog…")}</p><div class="plain">${body}</div></main><noscript><p class="wrap">${T("This page needs JavaScript to track your progress.")}</p></noscript>`)}
+<div data-nosnippet>${fill(SHELL).replace('id="nav"></div>', `id="nav">${Object.entries(PAGES).map(([d, [n]]) => a(d + "/", T(n), ' class="plain"')).join("")}</div>`)
+  .replace(`<p>${T("Loading the catalog…")}</p></main>`, `<p class="wait">${T("Loading the catalog…")}</p><div class="plain">${body}</div></main><noscript><p class="wrap">${T("This page needs JavaScript to track your progress.")}</p></noscript>`)}</div>
 <script>document.write('<script src="l/'+SITE.lang+'.js${v}"></'+'script>')</script>
 ${["save", "share", "viewer", "scene", "app"].map(f => `<script src="${f}.js${v}"></script>`).join("\n")}
 ${COUNTER}</body>
@@ -94,7 +95,7 @@ INTRO = T("Load your Deep Rock Galactic save to see every overclock, cosmetic, p
 write("", "", INTRO, {body:`<h2 class="head">${T("Deep Rock Galactic unlocks")}</h2><p>${esc(INTRO)}${EN ? " Your save is read in your browser and isn't uploaded." : ""}</p><h3>${T("By dwarf")}</h3>${list(Object.entries(PAGES).map(([d, [n]]) => a(d + "/", T(n))))}<h3>${T("By type")}</h3>${index("all", "")}<h3>${a("unlocks/", T("By unlock method"))}</h3>${list(ways())}<h3>${T("Language")}</h3>${list(LANGS.map(o => a(o.dir && o.dir + "/", o.name)))}`});
 }
 for (const [dir, [name, who]] of Object.entries(PAGES)) {
-  const mine = data.filter(x => !who || x.w.some(w => w.w === who)), EACH = x => T("{x} in Deep Rock Galactic, and how to unlock each one.", {x}), text = !EN ? EACH(T(name)) : `${dir === "all" ? "Every Deep Rock Galactic unlock" : dir === "shared-gear" ? "Pickaxe parts, drinks and Bosco unlocks in Deep Rock Galactic" : `Every ${name} unlock in Deep Rock Galactic`}, and how to get each one.`, own = !!DWARF[who], title = !EN ? T(name) : own ? `${name} unlocks` : name;
+  const mine = data.filter(x => !who || x.w.some(w => w.w === who)), EACH = x => T("{x} in Deep Rock Galactic, and how to unlock each one.", {x}), text = !EN ? EACH(T(name)) : `${dir === "all" ? "Every Deep Rock Galactic overclock, cosmetic, pickaxe part and drink" : dir === "shared-gear" ? "Pickaxe parts, drinks and Bosco unlocks in Deep Rock Galactic" : `Every ${name} unlock in Deep Rock Galactic`}, and how to get each one. Load your save to see what you have and what's left.`, own = !!DWARF[who], title = !EN ? T(name) : own ? `${name} unlocks` : name;
   write(dir + "/", title, text, {body:`<h2 class="head">${title}</h2><p>${text}</p>${index(dir, who)}`});
   const cats = ORDER.filter(c => mine.some(x => x.c === c)), group = ["Equipment", "Cosmetics"].filter(g => cats.some(c => inCat({c}, g)));
   for (const c of [...group, ...cats, ...(cats.includes("Bosco") ? BOSCO : [])]) {
