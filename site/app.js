@@ -78,7 +78,8 @@ const titled = () => { if (WEB) { const t = headline(); document.title = t ? `${
 const stay = () => { if (WEB && !V && !hold) { try { history.replaceState(null, "", here()); } catch {} titled(); } };
 const say = (text, good) => { const m = $("msg"); m.hidden = !text; m.className = good ? "good" : ""; m.firstElementChild.textContent = text; };
 
-const cellAt = n => `${n % ids.cols / (ids.cols - 1) * 100}% ${Math.floor(n / ids.cols) / (ids.rows - 1) * 100}%`;
+// Orange icons have a small sheet of their own (mono.webp, made by the build), in the order of mono. Safari is far too slow at tinting them from the full sheet.
+const MONO = 8, cellAt = n => { const k = [...mono].indexOf(n); return `${k % MONO / (MONO - 1) * 100}% ${Math.floor(k / MONO) / (Math.ceil(mono.size / MONO) - 1) * 100}%`; };
 const ic = n => n == null ? "" : mono.has(n) ? `<i class="ic m" aria-hidden="true" style="--p:${cellAt(n)}"></i>` : n >= 5000 ? `<i class="ic b" aria-hidden="true" style="background-position:${(n - 5000) % ids.wear[0] / (ids.wear[0] - 1) * 100}% ${Math.floor((n - 5000) / ids.wear[0]) / (ids.wear[1] - 1) * 100}%"></i>` : `<i class="ic" aria-hidden="true" style="background-position:${n % ids.cols / (ids.cols - 1) * 100}% ${Math.floor(n / ids.cols) / (ids.rows - 1) * 100}%"></i>`;
 const bar = n => `<div class="bar"><i style="width:${pct(n)}%"></i>${n[2] ? `<i style="width:${n[2] / n[1] * 100}%"></i>` : ""}</div>`;
 const plus = n => n[3] ? ` <span class="plus" dir="ltr" title="${T("+ is DLC and unavailable items")}">+${fmt(n[3])}</span>` : "";
@@ -781,6 +782,7 @@ async function start(state) {
     I.type[NEWER] = I.new; mono = new Set([...i.gray, I.new, ...I.bosco.map(b => b[1])]);
     for (const x of d) for (const w of x.w) if (w.t) (linked.get(w.t) || linked.set(w.t, []).get(w.t)).push([x, w]);
     document.documentElement.style.setProperty("--sheet", `${i.cols * 100}% ${i.rows * 100}%`);
+    document.documentElement.style.setProperty("--sheet3", `${MONO * 100}% ${Math.ceil(mono.size / MONO) * 100}%`);
     document.documentElement.style.setProperty("--sheet2", `${i.wear[0] * 100}% ${i.wear[1] * 100}%`);
     let mine; try { mine = JSON.parse(localStorage.getItem(KEY)); } catch {}
     if (Array.isArray(mine?.fresh)) fresh = mine.fresh.filter(r => Array.isArray(r) && typeof r[2] === "string");
